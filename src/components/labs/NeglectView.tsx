@@ -3,7 +3,7 @@ import { CONDITIONS } from '../../data/conditions';
 import { APPROVED_REFERENCES } from '../../data/references';
 import { BRAIN_REGIONS } from '../../data/regions';
 import type { CameraPreset, ConditionId, RegionId } from '../../data/types';
-import { SimulationCanvas } from '../three/SimulationCanvas';
+import { NeglectStage } from '../three/NeglectStage';
 import { SpecimenCanvas } from '../three/SpecimenCanvas';
 import { Chip, Headline, MetricBar, More, Screen, Segmented, TraceStrip } from '../ui/Screen';
 import { useSimulation } from '../ui/useSimulation';
@@ -59,22 +59,13 @@ export const NeglectView: React.FC<{
   );
 
   const simulation = (
-    <SimulationCanvas
-      mode="neglect"
+    <NeglectStage
       conditionId={choice}
       progress01={sim.progress01}
       playing={sim.playing}
       speed={sim.speed}
       onAdvanceProgress={sim.scrubTo}
       onTelemetry={sim.setTelemetry}
-      stageTag={
-        choice === 'hemispatial-neglect'
-          ? 'Plate & Cancellation: Left Omission'
-          : choice === 'homonymous-hemianopia'
-            ? 'Field Cut + Active Scanning'
-            : 'Symmetric Bilateral Cancellation'
-      }
-      isAffected={choice === 'hemispatial-neglect'}
     />
   );
 
