@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Neuro Simulation Validation Report</title>
+<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;background:#f4f1ea;color:#16181d}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+th,td{padding:12px 14px;border-bottom:1px solid #e8e3d8;text-align:left}
+.pass{color:#0f766e;font-weight:700}.fail{color:#d92d20;font-weight:700}</style>
+</head>
+<body>
+<h1>Symposium 3D Validation Report — The Brain That Lies</h1>
+<p>Passed: 8 / 8</p>
+<table>
+<thead><tr><th>Status</th><th>Check</th><th>Measured Output</th></tr></thead>
+<tbody>
+<tr><td class="pass">PASS</td><td>Healthy baseline matches reference curves >= 90%</td><td>match=100%</td></tr>
+<tr><td class="pass">PASS</td><td>Inattentional blindness suppresses awareness while preserving sensory drive</td><td>maxAwareness=0.25, maxSensory=0.95</td></tr>
+<tr><td class="pass">PASS</td><td>Hemispatial neglect biases scan rightward and omits left targets</td><td>minScan=0.22, left=0/3, right=3/3</td></tr>
+<tr><td class="pass">PASS</td><td>Homonymous hemianopia compensates by scanning leftward</td><td>minScan=-0.68, left=3/3</td></tr>
+<tr><td class="pass">PASS</td><td>Blindsight dissociates forced-choice accuracy (>75%) from awareness (<12%)</td><td>forcedChoice=82%, maxAwareness=5%</td></tr>
+<tr><td class="pass">PASS</td><td>Callosal alien hand produces high intermanual conflict</td><td>conflict=0.88, maxAgency=0.27</td></tr>
+<tr><td class="pass">PASS</td><td>Frontal alien hand locks into forced grasp</td><td>curl=0.95, maxAgency=0.31</td></tr>
+<tr><td class="pass">PASS</td><td>Posterior alien hand exhibits involuntary limb levitation</td><td>maxLeftY=0.60, maxAgency=0.34</td></tr>
+</tbody>
+</table>
+</body>
+</html>
