@@ -1,236 +1,306 @@
-import React, { useEffect, useRef } from 'react';
-import type { ConditionId } from '../../data/types';
-import { evaluateSimulation, type TelemetryFrame } from '../../engine/clipBuilder';
+import React, { useId } from 'react';
+import { mix, type SimulationPose } from '../../engine/clipBuilder';
 
 export const AlienHandStage: React.FC<{
-  conditionId: ConditionId;
-  progress01: number;
-  playing: boolean;
-  speed: number;
-  onAdvanceProgress?: (next01: number) => void;
-  onTelemetry?: (frame: TelemetryFrame) => void;
-}> = ({
-  conditionId,
-  progress01,
-  playing,
-  speed,
-  onAdvanceProgress,
-  onTelemetry,
-}) => {
-  const propsRef = useRef({
-    conditionId,
-    progress01,
-    playing,
-    speed,
-    onAdvanceProgress,
-    onTelemetry,
-  });
-  propsRef.current = {
-    conditionId,
-    progress01,
-    playing,
-    speed,
-    onAdvanceProgress,
-    onTelemetry,
-  };
+  pose: SimulationPose;
+}> = ({ pose }) => {
+  const uid = useId().replace(/:/g, '');
+  const m = pose.motorAction;
+  const isCallosal = m.variant === 'callosal';
+  const isFrontal = m.variant === 'frontal';
+  const isPosterior = m.variant === 'posterior';
 
-  useEffect(() => {
-    if (!playing) return;
-    let disposed = false;
-    let last = performance.now();
-    let localP = propsRef.current.progress01;
-    let raf = 0;
+  const holeCx = mix(296, 280, m.buttonClosed);
+  const holeOpacity = 1 - m.buttonClosed;
+  const placketD = `M280 178 Q${mix(290, 280, m.buttonClosed)} 213 280 349`;
 
-    const tick = (now: number) => {
-      if (disposed) return;
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      localP = (localP + dt * 0.16 * propsRef.current.speed) % 1;
-      propsRef.current.onAdvanceProgress?.(localP);
-      const pose = evaluateSimulation(propsRef.current.conditionId, localP);
-      propsRef.current.onTelemetry?.(pose.telemetry);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(raf);
-    };
-  }, [playing]);
-
-  const pose = evaluateSimulation(conditionId, progress01);
-
-  // Map 3D pose offsets to SVG coordinates for smooth, lifelike hand motion
-  const rightDy = (pose.rightHandPos[2] - 0.05) * 90;
-  const rightDx = (pose.rightHandPos[0] - 0.16) * 140;
-  const leftDy = (pose.leftHandPos[2] - 0.05) * 90 - (pose.leftHandPos[1] - 0.08) * 180;
-  const leftDx = (pose.leftHandPos[0] + 0.14) * 140;
-
-  const isCallosal = conditionId === 'alien-hand-callosal';
-  const isFrontal = conditionId === 'alien-hand-frontal';
-  const isPosterior = conditionId === 'alien-hand-posterior';
-
-  const caption = isCallosal
-    ? 'Intermanual conflict / antagonistic motor behavior'
-    : isFrontal
-      ? 'Forced grasping / stimulus-driven manipulation'
-      : isPosterior
-        ? 'Involuntary limb levitation / altered ownership'
-        : 'Cooperative bimanual motor control';
+  const handId = `handshape-${uid}`;
+  const fastenerId = `fastener-${uid}`;
 
   return (
     <div
-      className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none"
+      className="w-full h-full flex flex-col justify-between p-3 sm:p-4 gap-2.5 min-w-0 select-none"
       style={{ backgroundColor: 'var(--bg)' }}
     >
-      {/* Top Header */}
-      <div className="relative z-10 flex items-center justify-between px-4 pt-3.5 shrink-0">
+      {/* Top HUD */}
+      <div className="flex items-center justify-between gap-2 shrink-0">
         <span
-          className="font-mono-tech text-[11px] uppercase tracking-[0.12em]"
+          className="font-mono-tech text-[10px] sm:text-[11px] uppercase tracking-[0.12em]"
           style={{ color: 'var(--ink-muted)' }}
         >
-          Experimental Simulation Viewport
+          Behavioral Simulation // Voluntary Motor Control
         </span>
         <span
-          className="font-mono-tech px-2 py-0.5 text-[10px] uppercase tracking-wider"
+          className="font-mono-tech px-2 py-0.5 text-[10px] uppercase tracking-wider shrink-0"
           style={{
             backgroundColor: 'var(--surface)',
-            color: 'var(--ink-muted)',
+            color: 'var(--neural)',
             border: '1px solid var(--border)',
             borderRadius: '4px',
           }}
         >
-          Simulated
+          Illustrative
         </span>
       </div>
 
-      {/* Tailored Coat + Anatomical Hands SVG Illustration */}
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 360 400" className="w-full h-full max-h-full">
+      {/* Tailored Jacket & Anatomical Bimanual Action SVG */}
+      <div
+        className="flex-1 min-h-0 flex items-center justify-center overflow-hidden"
+        style={{
+          backgroundColor: '#0a111a',
+          border: '1px solid var(--border)',
+          borderRadius: '8px',
+        }}
+      >
+        <svg
+          viewBox="0 0 560 375"
+          className="w-full h-full max-h-full block"
+          role="img"
+          aria-label="Front view of a jacket and two hands showing cooperative or conflicting motor actions"
+        >
           <defs>
-            <linearGradient id="coatGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#1D242E" />
-              <stop offset="100%" stopColor="#0E131A" />
+            <linearGradient id={`jacket-${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop stopColor="#354856" />
+              <stop offset="0.46" stopColor="#22313e" />
+              <stop offset="1" stopColor="#111c28" />
             </linearGradient>
-            <linearGradient id="skinGradR" x1="0" y1="0" x2="1" y2="0.4">
-              <stop offset="0%" stopColor="#E5B9A3" />
-              <stop offset="100%" stopColor="#B8846D" />
+            <linearGradient id={`lapel-${uid}`} x1="0" x2="1" y1="0" y2="1">
+              <stop stopColor="#415563" />
+              <stop offset="1" stopColor="#233441" />
             </linearGradient>
-            <linearGradient id="skinGradL" x1="1" y1="0" x2="0" y2="0.4">
-              <stop offset="0%" stopColor="#E5B9A3" />
-              <stop offset="100%" stopColor="#B8846D" />
+            <linearGradient id={`skin-${uid}`} x1="0" y1="0" x2="0.5" y2="1">
+              <stop stopColor="#eac2a6" />
+              <stop offset="0.55" stopColor="#c89479" />
+              <stop offset="1" stopColor="#a76d58" />
             </linearGradient>
-            <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity="0.55" />
+            <linearGradient id={`sleeve-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="#3c4e5c" />
+              <stop offset="1" stopColor="#17232f" />
+            </linearGradient>
+            <radialGradient id={`buttonGrad-${uid}`} cx="0.35" cy="0.25">
+              <stop stopColor="#647581" />
+              <stop offset="1" stopColor="#17232a" />
+            </radialGradient>
+            <radialGradient id={`stage-${uid}`}>
+              <stop stopColor="#233b45" stopOpacity="0.6" />
+              <stop offset="1" stopColor="#0a111a" stopOpacity="0" />
+            </radialGradient>
+            <filter id={`shadow-${uid}`}>
+              <feDropShadow dx="1" dy="5" stdDeviation="5" floodOpacity="0.5" />
             </filter>
+            <pattern id={`grid-${uid}`} width="28" height="28" patternUnits="userSpaceOnUse">
+              <path d="M28 0H0V28" stroke="#7899a7" strokeOpacity="0.055" fill="none" />
+            </pattern>
+
+            <g id={handId}>
+              <path
+                d="M0 13 L39 13 Q53 10 65 13 L85 -1 Q93 -6 99 0 Q104 6 96 12 L84 23 L117 19 Q128 18 130 25 Q131 30 122 33 L101 39 L125 35 Q135 34 136 42 Q136 48 126 50 L101 55 L120 53 Q129 53 129 60 Q129 66 120 68 L96 73 L108 72 Q116 72 116 78 Q115 84 105 85 L76 88 Q55 91 39 78 L0 73Z"
+                fill={`url(#skin-${uid})`}
+                stroke="#f5d0b0"
+                strokeOpacity="0.45"
+                strokeWidth="1"
+              />
+              <path
+                d="M42 15Q52 34 75 35 M79 45Q93 42 101 39 M80 59Q91 58 101 55 M78 73Q89 74 96 73 M37 75Q49 71 58 75"
+                fill="none"
+                stroke="#885d50"
+                opacity="0.55"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+              />
+              <path
+                d="M112 23l10 -1m-4 16 9 -1m-12 20 7 -1m-19 20 7 -1"
+                stroke="#f4d6bf"
+                strokeWidth="3"
+                strokeLinecap="round"
+                opacity="0.65"
+              />
+              <path
+                d="M-100 7 Q-40 0 18 10 L17 81 Q-36 87 -100 76Z"
+                fill={`url(#sleeve-${uid})`}
+                stroke="#435563"
+              />
+              <path d="M8 11L7 80" stroke="#7b8a92" opacity="0.4" />
+              <path
+                d="M-83 25Q-42 12 -17 20 M-74 65Q-37 77 -11 69"
+                fill="none"
+                stroke="#96a5ac"
+                opacity="0.16"
+                strokeWidth="2"
+              />
+              <circle cx="-7" cy="65" r="3" fill="#0c1721" stroke="#60717b" />
+            </g>
+
+            <g id={fastenerId}>
+              <circle cx="280" cy="200" r="12" fill={`url(#buttonGrad-${uid})`} stroke="#6d838f" />
+              <circle cx="280" cy="200" r="8.5" fill="none" stroke="#8597a0" opacity="0.35" />
+              <g fill="#101b23">
+                <circle cx="277" cy="197" r="1.7" />
+                <circle cx="283" cy="197" r="1.7" />
+                <circle cx="277" cy="203" r="1.7" />
+                <circle cx="283" cy="203" r="1.7" />
+              </g>
+              <path d="M277 197l6 6m0 -6 -6 6" stroke="#b3b1a0" strokeWidth="1.2" />
+            </g>
           </defs>
 
-          {/* Coat torso & dark inner shirt */}
-          <path d="M55,0 L305,0 L330,400 L30,400 Z" fill="url(#coatGrad)" />
-          <path d="M135,0 L225,0 L180,145 Z" fill="#0B0F15" />
-          {/* Tailored lapels */}
-          <path d="M110,0 L138,0 L180,145 L145,155 L95,70 Z" fill="#232B37" stroke="#2D3746" strokeWidth="1" />
-          <path d="M250,0 L222,0 L180,145 L215,155 L265,70 Z" fill="#232B37" stroke="#2D3746" strokeWidth="1" />
-          {/* Center placket seam */}
-          <line x1="180" y1="145" x2="180" y2="400" stroke="#080C12" strokeWidth="2" />
+          <rect width="560" height="375" fill={`url(#grid-${uid})`} />
+          <ellipse cx="280" cy="205" rx="250" ry="185" fill={`url(#stage-${uid})`} />
 
-          {/* 3 Coat Buttons */}
-          {[165, 235, 305].map((by, idx) => {
-            const fastened = pose.buttonStates[idx];
-            return (
-              <g key={by}>
-                <circle
-                  cx="180"
-                  cy={by}
-                  r="10"
-                  fill="#12171F"
-                  stroke={fastened ? '#45D6C1' : '#334155'}
-                  strokeWidth={fastened ? '1.8' : '1.2'}
-                />
-                <circle cx="177" cy={by - 2} r="1.4" fill="#475569" />
-                <circle cx="183" cy={by - 2} r="1.4" fill="#475569" />
-                <circle cx="177" cy={by + 2} r="1.4" fill="#475569" />
-                <circle cx="183" cy={by + 2} r="1.4" fill="#475569" />
-              </g>
-            );
-          })}
+          {/* Jacket Torso & Lapels */}
+          <path
+            d="M181 54Q207 34 244 35L316 35Q353 34 379 54L423 91 399 343H161L137 91Z"
+            fill={`url(#jacket-${uid})`}
+            stroke="#506573"
+            strokeWidth="1.3"
+            filter={`url(#shadow-${uid})`}
+          />
+          <path d="M241 35L280 99 319 35 309 130 280 170 251 130Z" fill="#101921" />
+          <path
+            d="M241 35L210 49 193 105 230 113 211 134 280 173 252 99Z M319 35L350 49 367 105 330 113 349 134 280 173 308 99Z"
+            fill={`url(#lapel-${uid})`}
+            stroke="#607483"
+            strokeOpacity="0.55"
+          />
+          <path
+            d="M176 142Q169 239 175 331 M384 142Q391 239 385 331 M191 305H235 M325 305H369"
+            stroke="#9aaeb8"
+            opacity="0.2"
+            fill="none"
+            strokeWidth="1.5"
+          />
+          <path d={placketD} stroke="#0a1119" strokeWidth="4" fill="none" />
+          <path
+            d="M274 176L274 338"
+            stroke="#8396a2"
+            strokeOpacity="0.22"
+            strokeDasharray="3 4"
+          />
 
-          {/* Grasp Cylinder for Frontal Variant */}
+          {/* 3 Buttons */}
+          <g transform="translate(0, -8)">
+            <use href={`#${fastenerId}`} />
+            <g transform="translate(0 67)" opacity="0.65">
+              <use href={`#${fastenerId}`} />
+            </g>
+            <g transform="translate(0 134)" opacity="0.4">
+              <use href={`#${fastenerId}`} />
+            </g>
+
+            {/* Visible moving buttonhole */}
+            <ellipse
+              cx={holeCx}
+              cy="200"
+              rx="3"
+              ry="10"
+              fill="#080f17"
+              stroke="#657986"
+              opacity={holeOpacity}
+            />
+          </g>
+
+          {/* Frontal Variant Grasp Target Cylinder */}
           {isFrontal && (
-            <rect
-              x="212"
-              y="195"
-              width="18"
-              height="68"
-              rx="6"
-              fill="#D97706"
-              stroke="#F59E0B"
-              strokeWidth="1.2"
-              filter="url(#softShadow)"
-            />
+            <g filter={`url(#shadow-${uid})`}>
+              <rect
+                x="266"
+                y="168"
+                width="28"
+                height="86"
+                rx="9"
+                fill="#d97706"
+                stroke="#fbbf24"
+                strokeWidth="1.5"
+              />
+            </g>
           )}
 
-          {/* Right Hand (from viewer's right, fastening / intentional) */}
+          {/* Action Trails & Contact Pulse */}
+          <circle
+            cx="280"
+            cy="192"
+            r={m.ringR}
+            stroke={m.ringColor}
+            fill="none"
+            strokeWidth="2"
+            opacity={m.ringOpacity}
+          />
+          <path
+            d="M100 221Q168 155 264 189"
+            fill="none"
+            stroke="#67e4d2"
+            strokeWidth="2"
+            strokeDasharray="4 6"
+            opacity={m.trailROpacity}
+          />
+          <path
+            d={isPosterior ? 'M462 245Q445 190 422 140' : 'M462 221Q397 155 296 189'}
+            fill="none"
+            stroke={isCallosal || isPosterior ? '#ff777d' : '#67e4d2'}
+            strokeWidth="2"
+            strokeDasharray="4 6"
+            opacity={m.trailLOpacity}
+          />
+
+          {/* Subject Right Hand (viewer left) & Left Hand (viewer right) */}
           <g
-            transform={`translate(${rightDx}, ${rightDy})`}
-            filter="url(#softShadow)"
+            transform={`translate(${m.rightX} ${m.rightY - 8}) rotate(${m.rightRot})`}
+            filter={`url(#shadow-${uid})`}
           >
-            {/* Coat sleeve */}
-            <path d="M360,185 L275,172 L270,224 L360,242 Z" fill="#181F29" />
-            {/* Anatomically contoured hand */}
-            <path
-              d="M276,178 C255,175 236,170 218,167 C205,165 196,171 200,178 C206,184 222,184 232,186 C214,186 192,184 184,189 C178,193 184,200 196,200 C210,200 222,199 232,199 C214,202 194,202 188,207 C184,212 191,218 204,216 C216,214 228,212 236,212 C222,216 206,218 202,223 C199,227 207,232 218,229 C235,224 256,222 273,218 Z"
-              fill="url(#skinGradR)"
-            />
+            <use href={`#${handId}`} />
+          </g>
+          <g
+            transform={`translate(${m.leftX} ${m.leftY - 8}) scale(-1 1) rotate(${m.leftRot})`}
+            filter={`url(#shadow-${uid})`}
+          >
+            <use href={`#${handId}`} />
           </g>
 
-          {/* Left Hand (from viewer's left, unbuttoning / alien) */}
-          <g
-            transform={`translate(${leftDx}, ${leftDy})`}
-            filter="url(#softShadow)"
-          >
-            {/* Coat sleeve */}
-            <path d="M0,225 L95,212 L100,264 L0,282 Z" fill="#181F29" />
-            {/* Anatomically contoured hand */}
-            <path
-              d="M94,218 C115,215 134,210 152,207 C165,205 174,211 170,218 C164,224 148,224 138,226 C156,226 178,224 186,229 C192,233 186,240 174,240 C160,240 148,239 138,239 C156,242 176,242 182,247 C186,252 179,258 166,256 C154,254 142,252 134,252 C148,256 164,258 168,263 C171,267 163,272 152,269 C135,264 114,262 97,258 Z"
-              fill="url(#skinGradL)"
-            />
+          {/* Subject-perspective Labels */}
+          <g transform="translate(20 336)" fontFamily="IBM Plex Mono, monospace" fontSize="10">
+            <circle r="3" fill={isFrontal ? '#ff777d' : '#67e4d2'} />
+            <text x="9" y="3" fill={isFrontal ? '#ff777d' : '#67e4d2'}>
+              RIGHT HAND
+            </text>
+            <text x="9" y="17" fill="#aabcc8">
+              {m.rightLabel}
+            </text>
           </g>
-
-          {/* Leader-line callouts */}
-          <line x1="196" y1="168" x2="232" y2="118" stroke="#45D6C1" strokeWidth="1.2" />
-          <circle cx="196" cy="168" r="4" fill="#45D6C1" />
-          <text x="236" y="114" fill="#DCE5EE" fontSize="11" fontFamily="Inter, sans-serif" fontWeight="500">
-            {isFrontal ? 'Right Hand · Forced Grasp' : 'Right Hand · Fastening'}
-          </text>
-
-          {conditionId !== 'healthy-baseline' && (
-            <>
-              <line x1="176" y1="252" x2="142" y2="306" stroke="#E45D5D" strokeWidth="1.2" />
-              <circle cx="176" cy="252" r="4" fill="#E45D5D" />
-              <text
-                x="138"
-                y="320"
-                textAnchor="end"
-                fill="#DCE5EE"
-                fontSize="11"
-                fontFamily="Inter, sans-serif"
-                fontWeight="500"
-              >
-                {isPosterior ? 'Left Hand · Levitation' : 'Left Hand · Unbuttoning'}
-              </text>
-            </>
-          )}
+          <g
+            transform="translate(540 336)"
+            textAnchor="end"
+            fontFamily="IBM Plex Mono, monospace"
+            fontSize="10"
+          >
+            <circle r="3" fill={isCallosal || isPosterior ? '#ff777d' : '#67e4d2'} />
+            <text x="-9" y="3" fill={isCallosal || isPosterior ? '#ff777d' : '#67e4d2'}>
+              LEFT HAND
+            </text>
+            <text x="-9" y="17" fill="#aabcc8">
+              {m.leftLabel}
+            </text>
+          </g>
         </svg>
       </div>
 
-      {/* Bottom Caption */}
-      <div
-        className="relative z-10 pb-3.5 text-center text-xs font-medium shrink-0"
-        style={{ color: 'var(--ink-muted)' }}
-      >
-        {caption}
+      {/* Dedicated Non-Overlapping Phase, Legend & Outcome */}
+      <div className="shrink-0 flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span style={{ color: 'var(--ink)' }}>{m.phaseText}</span>
+          <div className="flex items-center gap-3 shrink-0" style={{ color: 'var(--ink-muted)' }}>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#67e4d2' }} />
+              Fasten / assist
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#ff777d' }} />
+              {isFrontal ? 'Forced grasp' : isPosterior ? 'Levitation' : 'Reverse action'}
+            </span>
+          </div>
+        </div>
+        <p className="m-0 text-xs sm:text-sm" style={{ color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+          <strong style={{ color: 'var(--ink)' }}>Observed effect:</strong> {m.outcomeText}
+        </p>
       </div>
     </div>
   );

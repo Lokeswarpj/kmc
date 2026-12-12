@@ -32,9 +32,10 @@
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
   background-color: var(--bg);
   background-image: radial-gradient(
     ellipse 70% 55% at 32% 45%,

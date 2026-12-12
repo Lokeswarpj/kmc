@@ -51,6 +51,33 @@ export const CONDITIONS: Record<ConditionId, ConditionDef> = {
     },
     referenceIds: [1],
   },
+  'parietal-disengagement': {
+    id: 'parietal-disengagement',
+    name: 'Right Parietal Disengagement Deficit (Illustrative)',
+    shortLabel: 'Brain Lesion (Disengagement)',
+    category: 'conceptual',
+    isDisease: true,
+    affectedRegions: ['right-tpj-van', 'right-dan'],
+    sparedRegions: ['primary-visual-v1'],
+    recommendedCamera: 'lateral-right',
+    definingDissociation:
+      'All six stimuli reach primary visual cortex, yet attentional disengagement from a right-sided target toward a newly cued left target is delayed.',
+    impairedFunction: 'Disengagement and leftward reorienting from an engaged right-sided stimulus',
+    preservedFunction: 'Sensory input registration across the visual array and primary visual cortex (V1)',
+    mechanism:
+      'Illustrative right parietal attention-network lesion: attention remains anchored on the right even after a left-side cue appears, delaying report.',
+    keyFinding: 'Cued left target is temporarily unprioritized while attention lingers on the right.',
+    bedsideTest: 'Posner-style spatial cueing & disengagement paradigm (illustrative)',
+    clinicalNote:
+      'Selective attention is normal; lesion mode illustrates a possible right parietal disengagement deficit, not a universal response or measured reaction time.',
+    metrics: {
+      leftSpaceDetectionPct: 45,
+      forcedChoiceAccuracyPct: 80,
+      reportedAwarenessPct: 38,
+      voluntaryControlPct: 95,
+    },
+    referenceIds: [1, 2],
+  },
   'hemispatial-neglect': {
     id: 'hemispatial-neglect',
     name: 'Hemispatial Neglect',

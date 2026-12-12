@@ -1,91 +1,62 @@
-import React, { useEffect, useRef } from 'react';
-import type { ConditionId } from '../../data/types';
-import { evaluateSimulation, type TelemetryFrame } from '../../engine/clipBuilder';
+import React, { useId } from 'react';
+import type { SimulationPose } from '../../engine/clipBuilder';
+
+function quadBezierPt(
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number],
+  t: number,
+): [number, number] {
+  const u = 1 - t;
+  return [
+    u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+    u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
+  ];
+}
+
+function getMainPathPt(f: number): [number, number] {
+  // Path: M112 371 Q170 342 225 356 H385 (approx 42% along curve, 58% along line)
+  if (f <= 0.42) {
+    return quadBezierPt([112, 371], [170, 342], [225, 356], f / 0.42);
+  }
+  const lf = (f - 0.42) / 0.58;
+  return [225 + (385 - 225) * lf, 356];
+}
+
+function getBypassPathPt(f: number): [number, number] {
+  // Path: M112 371 Q170 400 225 401 H385
+  if (f <= 0.42) {
+    return quadBezierPt([112, 371], [170, 400], [225, 401], f / 0.42);
+  }
+  const lf = (f - 0.42) / 0.58;
+  return [225 + (385 - 225) * lf, 401];
+}
 
 export const BlindsightPerimetryStage: React.FC<{
-  conditionId: ConditionId;
-  progress01: number;
-  playing: boolean;
-  speed: number;
-  onAdvanceProgress?: (next01: number) => void;
-  onTelemetry?: (frame: TelemetryFrame) => void;
-}> = ({
-  conditionId,
-  progress01,
-  playing,
-  speed,
-  onAdvanceProgress,
-  onTelemetry,
-}) => {
-  const propsRef = useRef({
-    conditionId,
-    progress01,
-    playing,
-    speed,
-    onAdvanceProgress,
-    onTelemetry,
-  });
-  propsRef.current = {
-    conditionId,
-    progress01,
-    playing,
-    speed,
-    onAdvanceProgress,
-    onTelemetry,
-  };
+  pose: SimulationPose;
+}> = ({ pose }) => {
+  const uid = useId().replace(/:/g, '');
+  const b = pose.blindsightMotion;
 
-  useEffect(() => {
-    if (!playing) return;
-    let disposed = false;
-    let last = performance.now();
-    let localP = propsRef.current.progress01;
-    let raf = 0;
-
-    const tick = (now: number) => {
-      if (disposed) return;
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      localP = (localP + dt * 0.16 * propsRef.current.speed) % 1;
-      propsRef.current.onAdvanceProgress?.(localP);
-      const pose = evaluateSimulation(propsRef.current.conditionId, localP);
-      propsRef.current.onTelemetry?.(pose.telemetry);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(raf);
-    };
-  }, [playing]);
-
-  const pose = evaluateSimulation(conditionId, progress01);
-  const isBlindsight = conditionId === 'blindsight';
-
-  // Map movingTarget [-0.93..-0.37], [-0.26..0.26] into SVG polar coordinates centered at (160, 145)
-  const cx = 160;
-  const cy = 145;
-  const tx = cx - 48 + Math.sin(progress01 * Math.PI * 2) * 24;
-  const ty = cy + Math.cos(progress01 * Math.PI * 4) * 32;
-  const rx = tx + Math.sin(progress01 * Math.PI * 10) * (isBlindsight ? 4 : 0);
-  const ry = ty + Math.cos(progress01 * Math.PI * 10) * (isBlindsight ? 4 : 0);
-
-  const pulseX = 76 + progress01 * 168;
+  const p1 = getMainPathPt(b.pulse1Progress);
+  const p2 = getBypassPathPt(b.pulse2Progress);
+  const routeColor = b.mainRouteBroken ? '#f47b83' : '#65e1d3';
 
   return (
     <div
-      className="relative w-full h-full flex flex-col justify-between p-4 lg:p-5 select-none overflow-hidden"
+      className="w-full h-full flex flex-col justify-between p-3 sm:p-4 gap-2.5 min-w-0 select-none"
       style={{ backgroundColor: 'var(--bg)' }}
     >
-      {/* Top Header */}
-      <div className="flex items-center justify-between shrink-0">
+      {/* Top HUD */}
+      <div className="flex items-center justify-between gap-2 shrink-0">
         <span
-          className="font-mono-tech text-[11px] uppercase tracking-[0.12em]"
+          className="font-mono-tech text-[10px] sm:text-[11px] uppercase tracking-[0.12em]"
           style={{ color: 'var(--ink-muted)' }}
         >
-          Visual-Field Perimetry
+          Behavioral Simulation // Visual-Field Perimetry
         </span>
         <span
-          className="font-mono-tech px-2 py-0.5 text-[10px] uppercase tracking-wider"
+          className="font-mono-tech px-2 py-0.5 text-[10px] uppercase tracking-wider shrink-0"
           style={{
             backgroundColor: 'var(--surface)',
             color: 'var(--ink-muted)',
@@ -93,143 +64,209 @@ export const BlindsightPerimetryStage: React.FC<{
             borderRadius: '4px',
           }}
         >
-          Simulated
+          Illustrative
         </span>
       </div>
 
-      {/* Calibrated Polar Perimetry SVG */}
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 320 290" className="w-full h-full max-h-[340px]">
-          {/* Concentric 10, 20, 30 deg rings */}
-          {[38, 74, 110].map((r, idx) => (
-            <g key={r}>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={r}
-                fill="none"
-                stroke="rgba(220,229,238,0.12)"
-                strokeWidth="1"
-              />
-              <text
-                x={cx + r * 0.72}
-                y={cy - r * 0.72}
-                fill="#8794A6"
-                fontSize="10"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                {(idx + 1) * 10}°
-              </text>
-            </g>
-          ))}
+      {/* Calibrated Polar Perimetry & LGN -> V1 / hMT+ Pathways */}
+      <div
+        className="flex-1 min-h-0 flex items-center justify-center overflow-hidden"
+        style={{
+          backgroundColor: '#0a131e',
+          border: '1px solid var(--border)',
+          borderRadius: '8px',
+        }}
+      >
+        <svg
+          viewBox="0 0 540 430"
+          className="w-full h-full max-h-full block"
+          role="img"
+          aria-label="Visual field perimetry and two simplified neural pathways from LGN to V1 and hMT+"
+        >
+          <defs>
+            <radialGradient id={`bg-${uid}`}>
+              <stop stopColor="#1c3342" />
+              <stop offset="1" stopColor="#0a131e" />
+            </radialGradient>
+            <radialGradient id={`halo-${uid}`}>
+              <stop stopColor="#64ead5" stopOpacity="0.28" />
+              <stop offset="1" stopColor="#64ead5" stopOpacity="0" />
+            </radialGradient>
+            <clipPath id={`ap-${uid}`}>
+              <circle r="33" />
+            </clipPath>
+          </defs>
 
-          {/* Meridians */}
-          <line x1={cx - 125} y1={cy} x2={cx + 125} y2={cy} stroke="rgba(220,229,238,0.12)" strokeWidth="1" />
-          <line x1={cx} y1={cy - 125} x2={cx} y2={cy + 125} stroke="rgba(220,229,238,0.12)" strokeWidth="1" />
+          <rect width="540" height="430" rx="10" fill={`url(#bg-${uid})`} />
+          <text
+            x="18"
+            y="23"
+            fill="#9eb6c4"
+            fontSize="10"
+            fontFamily="IBM Plex Mono, monospace"
+            letterSpacing="0.8"
+          >
+            EXTERNAL STIMULUS VIEW / FIXATE CENTER
+          </text>
 
-          {/* Left-hemifield scotoma wedge */}
-          {isBlindsight && (
+          {/* Left hemifield schematic scotoma in lesion mode */}
+          {b.showBlindField && (
             <path
-              d={`M ${cx} ${cy} L ${cx - 64} ${cy - 88} A 108 108 0 0 0 ${cx - 64} ${cy + 88} Z`}
-              fill="rgba(228, 93, 93, 0.16)"
-              stroke="#E45D5D"
-              strokeWidth="1.2"
+              d="M270 43 A126 126 0 0 0 270 295Z"
+              fill="#e96170"
+              fillOpacity="0.12"
+              stroke="#f47b83"
+              strokeDasharray="5 5"
             />
           )}
 
-          {/* Forced-choice tracking ring + target */}
-          <circle
-            cx={rx}
-            cy={ry}
-            r="14"
-            fill="rgba(69, 214, 193, 0.12)"
-            stroke="#45D6C1"
-            strokeWidth="1.8"
+          {/* Concentric 10, 20, 30 deg rings */}
+          <circle cx="270" cy="169" r="42" fill="none" stroke="#496172" opacity="0.48" />
+          <circle cx="270" cy="169" r="84" fill="none" stroke="#496172" opacity="0.48" />
+          <circle cx="270" cy="169" r="126" fill="none" stroke="#496172" opacity="0.48" />
+          <path d="M127 169H413M270 26V312" stroke="#4d6575" strokeDasharray="3 5" />
+          <path d="M263 169H277M270 162V176" stroke="#f2f5f4" strokeWidth="2" />
+
+          <g fill="#829ba9" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+            <text x="310" y="161">10°</text>
+            <text x="352" y="161">20°</text>
+            <text x="394" y="161">30°</text>
+          </g>
+
+          {/* Clipped Moving-Dot Motion Stimulus */}
+          <g transform="translate(185 169)" opacity={b.stimOpacity}>
+            <circle r="49" fill={`url(#halo-${uid})`} />
+            <circle r="34" fill="#132a34" stroke="#63e2d3" strokeWidth="1.5" />
+            <g clipPath={`url(#ap-${uid})`}>
+              {b.dotOffsets.map((d, idx) => (
+                <circle key={idx} cx={d.cx} cy={d.cy} r="2.4" fill="#93eee0" />
+              ))}
+            </g>
+            <path
+              d="M-14 43H14l-6 -5m6 5-6 5"
+              stroke="#65e1d3"
+              strokeWidth="2"
+              fill="none"
+              transform={`scale(${b.motionDir} 1)`}
+            />
+          </g>
+
+          {b.showBlindField && (
+            <text
+              x="18"
+              y="309"
+              fill="#f47b83"
+              fontSize="10"
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              AFFECTED FIELD (SCHEMATIC)
+            </text>
+          )}
+
+          {/* Compact Dual Neural Pathway Display */}
+          <path d="M18 325H522" stroke="#304653" />
+          <path
+            d="M112 371 Q170 342 225 356 H385"
+            stroke={routeColor}
+            strokeWidth="2.5"
+            strokeDasharray={b.mainRouteBroken ? '6 6' : undefined}
+            fill="none"
           />
-          <circle cx={tx} cy={ty} r="5" fill="#45D6C1" />
+          <path
+            d="M112 371 Q170 400 225 401 H385"
+            stroke="#65e1d3"
+            strokeWidth="2.5"
+            fill="none"
+          />
+
+          <g fill="#142531" stroke="#435b69">
+            <rect x="24" y="352" width="88" height="38" rx="7" />
+            <rect x="385" y="339" width="128" height="34" rx="7" />
+            <rect x="385" y="384" width="128" height="34" rx="7" />
+          </g>
+          <g
+            fill="#dce8ed"
+            fontSize="12"
+            fontFamily="IBM Plex Mono, monospace"
+            textAnchor="middle"
+          >
+            <text x="68" y="375">LGN</text>
+            <text x="449" y="360">V1</text>
+            <text x="449" y="405">hMT+</text>
+          </g>
+
+          {b.mainRouteBroken && (
+            <path d="M269 348l-7 16m19-16-7 16" stroke="#f47b83" strokeWidth="3" />
+          )}
+
+          {b.pulseVisible && (
+            <>
+              <circle cx={p1[0]} cy={p1[1]} r="5" fill={routeColor} />
+              <circle cx={p2[0]} cy={p2[1]} r="5" fill="#65e1d3" />
+            </>
+          )}
 
           <text
-            x={rx + 18}
-            y={ry + 3}
-            fill="#45D6C1"
-            fontSize="9.5"
-            fontFamily="IBM Plex Mono, monospace"
-          >
-            TARGET
-          </text>
-          <text
-            x={rx + 18}
-            y={ry + 15}
-            fill="#8794A6"
+            x="196"
+            y="341"
+            fill={routeColor}
             fontSize="9"
             fontFamily="IBM Plex Mono, monospace"
           >
-            [{Math.round(pose.telemetry.forcedChoice * 100)}% DETECTION]
+            {b.mainRouteBroken ? 'DISRUPTED' : 'INTACT'}
+          </text>
+          <text
+            x="206"
+            y="420"
+            fill="#65e1d3"
+            fontSize="9"
+            fontFamily="IBM Plex Mono, monospace"
+          >
+            POSSIBLE BYPASS
           </text>
         </svg>
       </div>
 
-      {/* Bottom Dual Pathway Schematic */}
-      <div className="shrink-0 flex flex-col gap-2.5 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
-        <div className="flex items-center gap-3">
-          <span
-            className="font-mono-tech px-2 py-1 text-[11px] shrink-0"
+      {/* Dedicated Non-Overlapping Status Metrics & Caption */}
+      <div className="shrink-0 flex flex-col gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div
+            className="px-3 py-2 min-w-0"
             style={{
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
-              borderRadius: '4px',
-              color: 'var(--ink)',
+              borderRadius: '6px',
             }}
           >
-            LGN → V1
-          </span>
-          <div className="relative flex-1 flex items-center">
+            <div className="font-mono-tech text-[10px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+              Reported Awareness
+            </div>
             <div
-              className="w-full h-[2px]"
-              style={{ backgroundColor: isBlindsight ? 'var(--lesion)' : 'var(--neural)' }}
-            />
-            {isBlindsight && (
-              <span
-                className="absolute left-1/2 -translate-x-1/2 px-1.5 font-mono-tech text-xs font-bold"
-                style={{ backgroundColor: 'var(--bg)', color: 'var(--lesion)' }}
-              >
-                //
-              </span>
-            )}
+              className="text-sm font-medium mt-0.5"
+              style={{ color: b.mainRouteBroken && b.awarenessText === 'Not reported' ? 'var(--lesion)' : 'var(--neural)' }}
+            >
+              {b.awarenessText}
+            </div>
           </div>
-          <span
-            className="font-mono-tech text-[11px] uppercase shrink-0"
-            style={{ color: isBlindsight ? 'var(--lesion)' : 'var(--neural)' }}
-          >
-            {isBlindsight ? 'Disrupted' : 'Intact'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span
-            className="font-mono-tech px-2 py-1 text-[11px] shrink-0"
+          <div
+            className="px-3 py-2 min-w-0"
             style={{
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
-              borderRadius: '4px',
-              color: 'var(--ink)',
+              borderRadius: '6px',
             }}
           >
-            LGN → hMT+
-          </span>
-          <div className="relative flex-1 h-4 flex items-center">
-            <svg viewBox="0 0 320 20" preserveAspectRatio="none" className="w-full h-full">
-              <line x1="0" y1="10" x2="320" y2="10" stroke="#45D6C1" strokeWidth="1.8" />
-              <circle cx={pulseX} cy="10" r="3.5" fill="#DCE5EE" />
-            </svg>
+            <div className="font-mono-tech text-[10px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+              Behavioral Response
+            </div>
+            <div className="text-sm font-medium mt-0.5" style={{ color: 'var(--neural)' }}>
+              {b.responseText}
+            </div>
           </div>
-          <span
-            className="font-mono-tech text-[11px] uppercase shrink-0"
-            style={{ color: 'var(--neural)' }}
-          >
-            Bypass [Intact]
-          </span>
         </div>
+        <p className="m-0 text-xs sm:text-sm" style={{ color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+          {b.noteText}
+        </p>
       </div>
     </div>
   );

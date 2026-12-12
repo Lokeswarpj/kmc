@@ -1,30 +1,54 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CONDITIONS } from '../../data/conditions';
 import { APPROVED_REFERENCES } from '../../data/references';
 import { BRAIN_REGIONS } from '../../data/regions';
 import type { CameraPreset, ConditionId, RegionId } from '../../data/types';
 import { BlindsightPerimetryStage } from '../three/BlindsightPerimetryStage';
 import { SpecimenCanvas } from '../three/SpecimenCanvas';
-import { Chip, Headline, MetricBar, More, Screen, Segmented, TraceStrip } from '../ui/Screen';
+import {
+  Chip,
+  ComparisonToggle,
+  Headline,
+  More,
+  Screen,
+  Segmented,
+  TraceStrip,
+} from '../ui/Screen';
 import { useSimulation } from '../ui/useSimulation';
 
-type BlindsightChoice = 'blindsight' | 'healthy-baseline';
+type BlindsightChoice = 'healthy-baseline' | 'blindsight';
 
 export const BlindsightView: React.FC<{
   initialCondition?: ConditionId;
 }> = ({ initialCondition }) => {
-  const [choice, setChoice] = useState<BlindsightChoice>(
-    initialCondition === 'healthy-baseline' ? 'healthy-baseline' : 'blindsight',
-  );
-  const [camera, setCamera] = useState<CameraPreset>('posterior-occipital');
-  const [cutaway, setCutaway] = useState(true);
+  const initialChoice: BlindsightChoice =
+    initialCondition === 'blindsight' ? 'blindsight' : 'healthy-baseline';
 
-  const sim = useSimulation(choice);
+  const [choice, setChoice] = useState<BlindsightChoice>(initialChoice);
+  const [camera, setCamera] = useState<CameraPreset>('posterior-occipital');
+  const [cutaway, setCutaway] = useState<boolean>(initialChoice === 'blindsight');
+
+  useEffect(() => {
+    if (initialCondition === 'blindsight') {
+      setChoice('blindsight');
+      setCutaway(true);
+    }
+  }, [initialCondition]);
+
+  const sim = useSimulation(choice, 7);
   const cond = CONDITIONS[choice];
+  const isLesion = choice === 'blindsight';
+
+  const handleComparison = (mode: 'normal' | 'lesion') => {
+    const next: BlindsightChoice = mode === 'lesion' ? 'blindsight' : 'healthy-baseline';
+    setChoice(next);
+    setCutaway(mode === 'lesion');
+    setCamera('posterior-occipital');
+  };
 
   const handleRegionClick = (rId: RegionId) => {
     if (rId === 'primary-visual-v1' || rId === 'lgn-thalamus' || rId === 'extrastriate-hmt') {
-      setChoice('blindsight');
+      handleComparison('lesion');
     }
   };
 
@@ -36,65 +60,53 @@ export const BlindsightView: React.FC<{
       cutaway={cutaway}
       onSelectRegion={handleRegionClick}
       stageTag={
-        choice === 'blindsight'
-          ? 'V1 Lesion + Spared LGN → hMT+'
-          : 'Intact Striate & Extrastriate Vision'
+        isLesion
+          ? 'V1 Lesion + Possible LGN → hMT+ Bypass'
+          : 'Normal Brain (Intact LGN → V1)'
       }
-      isAffected={choice === 'blindsight'}
+      isAffected={isLesion}
     />
   );
 
-  const simulation = (
-    <BlindsightPerimetryStage
-      conditionId={choice}
-      progress01={sim.progress01}
-      playing={sim.playing}
-      speed={sim.speed}
-      onAdvanceProgress={sim.scrubTo}
-      onTelemetry={sim.setTelemetry}
-    />
-  );
+  const simulation = <BlindsightPerimetryStage pose={sim.pose} />;
 
   const side = (
     <>
       <Headline
         title="Blindsight"
         meta="03 · Vision Without Awareness"
-        caption="Above-chance forced-choice performance in a blind field via LGN → hMT+."
+        caption="Compare intact V1 visual perception with residual motion discrimination after V1 damage."
       />
 
-      <Segmented
-        value={choice}
-        onChange={(v) => {
-          setChoice(v as BlindsightChoice);
-          if (v === 'blindsight') setCutaway(true);
-        }}
-        options={[
-          { id: 'blindsight', label: 'Blindsight (V1 Lesion)' },
-          { id: 'healthy-baseline', label: 'Intact Vision' },
-        ]}
+      <ComparisonToggle
+        mode={isLesion ? 'lesion' : 'normal'}
+        onChange={handleComparison}
+        ariaLabel="Blindsight condition comparison"
       />
 
       <div
-        className="p-3.5 flex flex-col gap-3"
+        className="p-3.5 flex flex-col gap-2.5"
         style={{
           backgroundColor: 'var(--surface)',
           border: '1px solid var(--border)',
           borderRadius: 'var(--radius-panel)',
         }}
       >
-        <MetricBar
-          label="Forced-Choice Accuracy (LGN → hMT+)"
-          valuePct={sim.telemetry.forcedChoice * 100}
-          tone="neural"
-        />
-        <MetricBar
-          label="Reported Conscious Awareness (V1)"
-          valuePct={choice === 'blindsight' ? 4 : 100}
-          tone={choice === 'blindsight' ? 'lesion' : 'neural'}
-        />
-        <p className="text-sm lg:text-base m-0" style={{ color: 'var(--ink-muted)', lineHeight: 1.45 }}>
+        <div className="flex items-center justify-between text-xs font-mono-tech uppercase">
+          <span style={{ color: 'var(--ink-muted)' }}>Primary Pathway (LGN → V1)</span>
+          <span style={{ color: isLesion ? 'var(--lesion)' : 'var(--neural)' }}>
+            {isLesion ? 'Disrupted' : 'Intact'}
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-xs font-mono-tech uppercase">
+          <span style={{ color: 'var(--ink-muted)' }}>Extrastriate Route (LGN → hMT+)</span>
+          <span style={{ color: 'var(--neural)' }}>Intact (Implicated)</span>
+        </div>
+        <p className="text-sm lg:text-base m-0 pt-1" style={{ color: 'var(--ink)', lineHeight: 1.45 }}>
           {cond.mechanism}
+        </p>
+        <p className="text-xs m-0" style={{ color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+          Schematic example, not patient data or a clinical test. LGN → hMT+ is one implicated route.
         </p>
       </div>
 
@@ -118,6 +130,18 @@ export const BlindsightView: React.FC<{
             onClick={() => setCutaway((c) => !c)}
           />
         </div>
+        <div className="font-mono-tech text-xs uppercase" style={{ color: 'var(--ink-muted)' }}>
+          Playback Speed
+        </div>
+        <Segmented
+          value={String(sim.speed)}
+          onChange={(v) => sim.setSpeed(Number(v))}
+          options={[
+            { id: '0.5', label: '0.5×' },
+            { id: '1', label: '1×' },
+            { id: '1.5', label: '1.5×' },
+          ]}
+        />
         <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
           <strong>Fidelity:</strong> {BRAIN_REGIONS['extrastriate-hmt'].fidelityNote}
         </div>
@@ -138,11 +162,12 @@ export const BlindsightView: React.FC<{
           progress01={sim.progress01}
           playing={sim.playing}
           onTogglePlay={sim.togglePlay}
+          onReplay={sim.replay}
           onScrub={sim.scrubTo}
-          readoutLabel="Forced-Choice Accuracy"
-          readoutValuePct={sim.telemetry.forcedChoice * 100}
+          readoutLabel="Conscious Awareness"
+          readoutValuePct={sim.telemetry.awareness * 100}
           conditionId={choice}
-          isDivergent={choice === 'blindsight'}
+          isDivergent={isLesion}
         />
       }
     />

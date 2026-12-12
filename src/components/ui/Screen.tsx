@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pause, Play, RotateCcw } from 'lucide-react';
 import { CYCLE_PHASES, getPhaseForProgress } from '../../data/cycle';
 import referenceCurves from '../../data/referenceCurves.json';
 import type { ConditionId } from '../../data/types';
@@ -11,26 +11,26 @@ export const Screen: React.FC<{
   side: React.ReactNode;
   trace: React.ReactNode;
 }> = ({ specimen, simulation, side, trace }) => (
-  <div className="flex flex-col flex-1 min-h-0">
+  <div className="flex flex-col flex-1 min-h-0 min-w-0">
     {/* 38% Brain | 37% Simulation | 25% Editorial Panel */}
-    <div className="grid flex-1 min-h-0 grid-cols-1 lg:grid-cols-[38fr_37fr_25fr] lg:grid-rows-[minmax(0,1fr)]">
+    <div className="grid flex-1 min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[38fr_37fr_25fr] lg:grid-rows-[minmax(0,1fr)]">
       <section
-        className="min-h-[46vh] lg:min-h-0 h-full overflow-hidden lg:border-r"
+        className="h-[36vh] min-h-[250px] lg:h-full lg:min-h-0 overflow-hidden border-b lg:border-b-0 lg:border-r min-w-0"
         style={{ borderColor: 'var(--border)' }}
       >
         {specimen}
       </section>
       <section
-        className="min-h-[46vh] lg:min-h-0 h-full overflow-hidden lg:border-r"
+        className="h-auto lg:h-full lg:min-h-0 overflow-y-auto lg:overflow-hidden border-b lg:border-b-0 lg:border-r min-w-0"
         style={{ borderColor: 'var(--border)' }}
       >
         {simulation}
       </section>
-      <aside className="min-h-0 overflow-y-auto px-5 lg:px-6 py-4 flex flex-col gap-4">
+      <aside className="min-h-0 min-w-0 lg:overflow-y-auto px-4 sm:px-5 lg:px-6 py-4 flex flex-col gap-4">
         {side}
       </aside>
     </div>
-    <footer className="shrink-0">{trace}</footer>
+    <footer className="shrink-0 min-w-0">{trace}</footer>
   </div>
 );
 
@@ -61,6 +61,66 @@ export const Headline: React.FC<{
     >
       {caption}
     </p>
+  </div>
+);
+
+export const ComparisonToggle: React.FC<{
+  mode: 'normal' | 'lesion';
+  onChange: (next: 'normal' | 'lesion') => void;
+  ariaLabel?: string;
+}> = ({ mode, onChange, ariaLabel = 'Brain condition comparison' }) => (
+  <div
+    role="group"
+    aria-label={ariaLabel}
+    className="grid grid-cols-2 p-1 gap-1.5"
+    style={{
+      backgroundColor: 'var(--surface)',
+      border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-control)',
+    }}
+  >
+    <button
+      type="button"
+      aria-pressed={mode === 'normal'}
+      onClick={() => onChange('normal')}
+      className="min-h-[42px] px-2.5 py-2 text-xs sm:text-sm font-medium cursor-pointer transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+      style={{
+        borderRadius: '4px',
+        backgroundColor: mode === 'normal' ? 'var(--neural-dim)' : 'transparent',
+        color: mode === 'normal' ? 'var(--neural)' : 'var(--ink-muted)',
+        border: mode === 'normal' ? '1px solid var(--neural)' : '1px solid transparent',
+      }}
+    >
+      <span
+        className="w-2 h-2 rounded-full shrink-0"
+        style={{
+          backgroundColor: mode === 'normal' ? 'var(--neural)' : 'rgba(220,229,238,0.22)',
+        }}
+        aria-hidden="true"
+      />
+      <span>Normal Brain</span>
+    </button>
+    <button
+      type="button"
+      aria-pressed={mode === 'lesion'}
+      onClick={() => onChange('lesion')}
+      className="min-h-[42px] px-2.5 py-2 text-xs sm:text-sm font-medium cursor-pointer transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+      style={{
+        borderRadius: '4px',
+        backgroundColor: mode === 'lesion' ? 'var(--lesion-dim)' : 'transparent',
+        color: mode === 'lesion' ? 'var(--lesion)' : 'var(--ink-muted)',
+        border: mode === 'lesion' ? '1px solid var(--lesion)' : '1px solid transparent',
+      }}
+    >
+      <span
+        className="w-2 h-2 rounded-full shrink-0"
+        style={{
+          backgroundColor: mode === 'lesion' ? 'var(--lesion)' : 'rgba(220,229,238,0.22)',
+        }}
+        aria-hidden="true"
+      />
+      <span>Brain Lesion</span>
+    </button>
   </div>
 );
 
@@ -139,7 +199,7 @@ export const Segmented: React.FC<{
   onChange: (id: string) => void;
 }> = ({ options, value, onChange }) => (
   <div
-    className="flex flex-nowrap p-1 gap-1"
+    className="flex flex-wrap sm:flex-nowrap p-1 gap-1"
     style={{
       backgroundColor: 'var(--surface)',
       border: '1px solid var(--border)',
@@ -152,8 +212,9 @@ export const Segmented: React.FC<{
         <button
           key={opt.id}
           type="button"
+          aria-pressed={active}
           onClick={() => onChange(opt.id)}
-          className="flex-1 px-1.5 py-1.5 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap text-center"
+          className="flex-1 min-h-[38px] px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap text-center"
           style={{
             borderRadius: '4px',
             backgroundColor: active ? 'var(--surface-2)' : 'transparent',
@@ -182,8 +243,9 @@ export const More: React.FC<{
     >
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="w-full py-1.5 flex items-center justify-between font-medium text-sm cursor-pointer"
+        className="w-full min-h-[40px] py-1.5 flex items-center justify-between font-medium text-sm cursor-pointer"
         style={{ color: 'var(--ink-muted)' }}
       >
         <span>{label}</span>
@@ -198,6 +260,7 @@ export const TraceStrip: React.FC<{
   progress01: number;
   playing: boolean;
   onTogglePlay: () => void;
+  onReplay?: () => void;
   onScrub: (next01: number) => void;
   readoutLabel: string;
   readoutValuePct: number;
@@ -207,6 +270,7 @@ export const TraceStrip: React.FC<{
   progress01,
   playing,
   onTogglePlay,
+  onReplay,
   onScrub,
   readoutLabel,
   readoutValuePct,
@@ -235,7 +299,7 @@ export const TraceStrip: React.FC<{
         const pose = evaluateSimulation(conditionId, p);
         const yVal = conditionId.startsWith('alien-hand')
           ? pose.telemetry.agency
-          : conditionId === 'hemispatial-neglect'
+          : conditionId === 'hemispatial-neglect' || conditionId === 'parietal-disengagement'
             ? pose.telemetry.routing
             : pose.telemetry.awareness;
         return `${p * 100},${36 - yVal * 30}`;
@@ -244,14 +308,14 @@ export const TraceStrip: React.FC<{
 
   return (
     <div
-      className="px-5 lg:px-7 py-2.5 flex flex-wrap lg:flex-nowrap items-center gap-5"
+      className="px-3 sm:px-5 lg:px-7 py-2.5 flex flex-wrap lg:flex-nowrap items-center gap-3 lg:gap-5 min-w-0"
       style={{
         backgroundColor: 'var(--surface)',
         borderTop: '1px solid var(--border)',
       }}
     >
-      {/* Left: Play/Pause + Mono Readout */}
-      <div className="flex items-center gap-3.5 shrink-0">
+      {/* Left: Play/Pause + Replay + Mono Readout */}
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
           onClick={onTogglePlay}
@@ -266,6 +330,22 @@ export const TraceStrip: React.FC<{
         >
           {playing ? <Pause size={17} /> : <Play size={17} />}
         </button>
+        {onReplay && (
+          <button
+            type="button"
+            onClick={onReplay}
+            aria-label="Replay simulation"
+            className="w-10 h-10 flex items-center justify-center cursor-pointer transition-colors"
+            style={{
+              backgroundColor: 'var(--surface-2)',
+              color: 'var(--ink-muted)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-control)',
+            }}
+          >
+            <RotateCcw size={15} />
+          </button>
+        )}
         <div>
           <div
             className="font-mono-tech text-[11px] uppercase tracking-wider"
@@ -274,7 +354,7 @@ export const TraceStrip: React.FC<{
             {readoutLabel}
           </div>
           <div
-            className="font-mono-tech text-2xl font-semibold leading-none mt-0.5"
+            className="font-mono-tech text-xl lg:text-2xl font-semibold leading-none mt-0.5"
             style={{ color: isDivergent ? 'var(--lesion)' : 'var(--neural)' }}
           >
             {Math.round(readoutValuePct)}%
@@ -282,7 +362,7 @@ export const TraceStrip: React.FC<{
         </div>
       </div>
 
-      {/* Center: Interactive Stages + Dual Neural Waveform */}
+      {/* Center: Interactive Stages + Dual Neural Waveform (dedicated non-overlapping stack) */}
       <div
         ref={trackRef}
         role="slider"
@@ -298,32 +378,34 @@ export const TraceStrip: React.FC<{
         onPointerMove={(e) => {
           if (e.buttons === 1) handlePointer(e.clientX);
         }}
-        className="relative flex-1 min-w-[260px] h-12 cursor-ew-resize select-none flex flex-col justify-between"
+        className="relative basis-full lg:basis-0 lg:flex-1 min-w-0 cursor-ew-resize select-none flex flex-col gap-1.5"
       >
-        <div className="flex items-center justify-between gap-2 text-xs font-medium">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium">
           {CYCLE_PHASES.map((p) => {
             const active = p.id === phase.id;
             return (
               <div
                 key={p.id}
-                className="whitespace-nowrap"
+                className="flex items-center gap-1.5 min-w-0"
                 style={{
                   color: active ? 'var(--ink)' : 'var(--ink-muted)',
                 }}
               >
                 <span
-                  className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle"
+                  className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
                   style={{
                     backgroundColor: active ? 'var(--neural)' : 'rgba(220,229,238,0.2)',
                   }}
                 />
-                {p.label.replace('3. Conscious Awareness', '3. Conscious Access')}
+                <span className="leading-tight">
+                  {p.label.replace('3. Conscious Awareness', '3. Conscious Access')}
+                </span>
               </div>
             );
           })}
         </div>
 
-        <div className="relative h-7 w-full">
+        <div className="relative h-6 w-full">
           <svg viewBox="0 0 100 38" preserveAspectRatio="none" className="w-full h-full">
             <polyline
               fill="none"
@@ -354,9 +436,9 @@ export const TraceStrip: React.FC<{
       </div>
 
       {/* Right: Simulated Tag */}
-      <div className="shrink-0 flex items-center gap-3 text-right">
+      <div className="shrink-0 flex items-center gap-2 text-right ml-auto lg:ml-0">
         <span
-          className="font-mono-tech px-2.5 py-1 text-[11px] uppercase tracking-wider"
+          className="font-mono-tech px-2.5 py-1 text-[11px] uppercase tracking-wider whitespace-nowrap"
           style={{
             color: 'var(--ink-muted)',
             border: '1px solid var(--border)',

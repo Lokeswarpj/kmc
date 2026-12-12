@@ -5,18 +5,34 @@ import { APPROVED_REFERENCES } from '../../data/references';
 import type { CameraPreset, ConditionId, ScreenId } from '../../data/types';
 import { SimulationCanvas } from '../three/SimulationCanvas';
 import { SpecimenCanvas } from '../three/SpecimenCanvas';
-import { Headline, MetricBar, More, Screen, Segmented, TraceStrip } from '../ui/Screen';
+import {
+  ComparisonToggle,
+  Headline,
+  MetricBar,
+  More,
+  Screen,
+  Segmented,
+  TraceStrip,
+} from '../ui/Screen';
 import { useSimulation } from '../ui/useSimulation';
+
+type OpeningCondition = 'healthy-baseline' | 'parietal-disengagement';
 
 export const OpeningView: React.FC<{
   onNavigate: (screen: ScreenId, condition?: ConditionId) => void;
 }> = ({ onNavigate }) => {
-  const [conditionId, setConditionId] = useState<'inattentional-blindness' | 'healthy-baseline'>(
-    'inattentional-blindness',
-  );
+  const [conditionId, setConditionId] = useState<OpeningCondition>('healthy-baseline');
   const [camera, setCamera] = useState<CameraPreset>('superior');
-  const sim = useSimulation(conditionId);
+  const sim = useSimulation(conditionId, 8);
   const cond = CONDITIONS[conditionId];
+  const isLesion = conditionId === 'parietal-disengagement';
+
+  const handleModeChange = (next: 'normal' | 'lesion') => {
+    const nextCond: OpeningCondition =
+      next === 'lesion' ? 'parietal-disengagement' : 'healthy-baseline';
+    setConditionId(nextCond);
+    setCamera(next === 'lesion' ? 'lateral-right' : 'superior');
+  };
 
   const specimen = (
     <SpecimenCanvas
@@ -24,44 +40,29 @@ export const OpeningView: React.FC<{
       sparedRegions={cond.sparedRegions}
       cameraPreset={camera}
       cutaway={false}
-      stageTag="Healthy Brain (No Lesion)"
-      isAffected={false}
+      stageTag={
+        isLesion
+          ? 'Right Parietal Disengagement (Illustrative)'
+          : 'Normal Brain (Intact Networks)'
+      }
+      isAffected={isLesion}
     />
   );
 
-  const simulation = (
-    <SimulationCanvas
-      mode="opening"
-      conditionId={conditionId}
-      progress01={sim.progress01}
-      playing={sim.playing}
-      speed={sim.speed}
-      onAdvanceProgress={sim.scrubTo}
-      onTelemetry={sim.setTelemetry}
-      stageTag={
-        conditionId === 'inattentional-blindness'
-          ? 'Attentional Bottleneck'
-          : 'Broad Attentional Sweep'
-      }
-      isAffected={false}
-    />
-  );
+  const simulation = <SimulationCanvas pose={sim.pose} />;
 
   const side = (
     <>
       <Headline
         title="Attention Without Awareness"
         meta="01 · Conceptual Entry"
-        caption="High focal load narrows conscious perception even in healthy observers."
+        caption="Compare flexible selective attention with an illustrative right parietal lesion delaying leftward disengagement."
       />
 
-      <Segmented
-        value={conditionId}
-        onChange={(v) => setConditionId(v as 'inattentional-blindness' | 'healthy-baseline')}
-        options={[
-          { id: 'inattentional-blindness', label: 'Inattentional Blindness' },
-          { id: 'healthy-baseline', label: 'Full Attention' },
-        ]}
+      <ComparisonToggle
+        mode={isLesion ? 'lesion' : 'normal'}
+        onChange={handleModeChange}
+        ariaLabel="Opening attention comparison"
       />
 
       <div
@@ -73,12 +74,15 @@ export const OpeningView: React.FC<{
         }}
       >
         <MetricBar
-          label="Unexpected-Event Awareness"
-          valuePct={cond.metrics.reportedAwarenessPct}
-          tone={conditionId === 'inattentional-blindness' ? 'lesion' : 'neural'}
+          label="Attentional Reorienting Efficiency"
+          valuePct={sim.telemetry.routing * 100}
+          tone={isLesion ? 'lesion' : 'neural'}
         />
         <p className="text-sm lg:text-base m-0" style={{ color: 'var(--ink)', lineHeight: 1.45 }}>
           {cond.mechanism}
+        </p>
+        <p className="text-xs m-0" style={{ color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+          {cond.clinicalNote}
         </p>
       </div>
 
@@ -138,7 +142,7 @@ export const OpeningView: React.FC<{
           />
         </div>
         <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-          Ref [1]: {APPROVED_REFERENCES[0].citation}
+          Refs [1, 2]: {APPROVED_REFERENCES[0].shortLabel}; {APPROVED_REFERENCES[1].shortLabel}
         </div>
       </More>
     </>
@@ -154,11 +158,12 @@ export const OpeningView: React.FC<{
           progress01={sim.progress01}
           playing={sim.playing}
           onTogglePlay={sim.togglePlay}
+          onReplay={sim.replay}
           onScrub={sim.scrubTo}
-          readoutLabel="Conscious Awareness"
-          readoutValuePct={sim.telemetry.awareness * 100}
+          readoutLabel="Network Routing"
+          readoutValuePct={sim.telemetry.routing * 100}
           conditionId={conditionId}
-          isDivergent={conditionId === 'inattentional-blindness'}
+          isDivergent={isLesion}
         />
       }
     />

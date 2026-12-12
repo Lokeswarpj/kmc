@@ -164,11 +164,11 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    function applyHighlights() {
-      if (!brainRoot) return;
+    function applyHighlights(): boolean {
+      if (!brainRoot) return false;
       const { affectedRegions: aff, sparedRegions: spa, cutaway: cut } = propsRef.current;
       const sig = `${aff.join(',')}|${spa.join(',')}|${cut}`;
-      if (sig === lastSig) return;
+      if (sig === lastSig) return false;
       lastSig = sig;
 
       const affectedMeshNames = new Set<string>();
@@ -263,6 +263,7 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
           scene.add(pathwayPulse);
         }
       }
+      return true;
     }
 
     function computeLabels(): LabelProjection[] {
@@ -339,6 +340,7 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
         brainRoot = cloned;
         scene.add(cloned);
         applyHighlights();
+        setLabels(computeLabels());
         setReady(true);
       })
       .catch((err) => {
@@ -419,7 +421,7 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
         }
       }
 
-      applyHighlights();
+      const sigChanged = applyHighlights();
       const pulse = 0.42 + 0.16 * Math.sin(performance.now() * 0.0025);
       affectedMat.emissiveIntensity = pulse;
       sparedMat.emissiveIntensity = 0.36 + 0.12 * Math.cos(performance.now() * 0.002);
@@ -431,7 +433,7 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
       renderer.render(scene, camera);
 
       frameCount++;
-      if (frameCount % 6 === 0 && brainRoot) {
+      if ((sigChanged || frameCount % 6 === 0) && brainRoot) {
         setLabels(computeLabels());
       }
     };

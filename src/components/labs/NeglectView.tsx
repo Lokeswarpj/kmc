@@ -1,44 +1,75 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CONDITIONS } from '../../data/conditions';
 import { APPROVED_REFERENCES } from '../../data/references';
 import { BRAIN_REGIONS } from '../../data/regions';
 import type { CameraPreset, ConditionId, RegionId } from '../../data/types';
 import { NeglectStage } from '../three/NeglectStage';
 import { SpecimenCanvas } from '../three/SpecimenCanvas';
-import { Chip, Headline, MetricBar, More, Screen, Segmented, TraceStrip } from '../ui/Screen';
+import {
+  Chip,
+  ComparisonToggle,
+  Headline,
+  MetricBar,
+  More,
+  Screen,
+  Segmented,
+  TraceStrip,
+} from '../ui/Screen';
 import { useSimulation } from '../ui/useSimulation';
 
-type NeglectChoice = 'hemispatial-neglect' | 'homonymous-hemianopia' | 'healthy-baseline';
+type NeglectChoice = 'healthy-baseline' | 'hemispatial-neglect' | 'homonymous-hemianopia';
+type NeglectLesionSubtype = 'hemispatial-neglect' | 'homonymous-hemianopia';
 
 export const NeglectView: React.FC<{
   initialCondition?: ConditionId;
 }> = ({ initialCondition }) => {
-  const startChoice: NeglectChoice =
-    initialCondition === 'homonymous-hemianopia' || initialCondition === 'healthy-baseline'
+  const initialChoice: NeglectChoice =
+    initialCondition === 'hemispatial-neglect' || initialCondition === 'homonymous-hemianopia'
       ? initialCondition
-      : 'hemispatial-neglect';
+      : 'healthy-baseline';
 
-  const [choice, setChoice] = useState<NeglectChoice>(startChoice);
-  const [camera, setCamera] = useState<CameraPreset>('lateral-right');
+  const [choice, setChoice] = useState<NeglectChoice>(initialChoice);
+  const [lesionSubtype, setLesionSubtype] = useState<NeglectLesionSubtype>(
+    initialChoice === 'homonymous-hemianopia' ? 'homonymous-hemianopia' : 'hemispatial-neglect',
+  );
+  const [camera, setCamera] = useState<CameraPreset>(CONDITIONS[initialChoice].recommendedCamera);
   const [cutaway, setCutaway] = useState(false);
 
-  const sim = useSimulation(choice);
-  const cond = CONDITIONS[choice];
-
-  const handleRegionClick = (rId: RegionId) => {
-    if (rId === 'right-tpj-van' || rId === 'right-dan') {
-      setChoice('hemispatial-neglect');
-      setCamera('lateral-right');
-    } else if (rId === 'primary-visual-v1') {
-      setChoice('homonymous-hemianopia');
-      setCamera('posterior-occipital');
+  useEffect(() => {
+    if (initialCondition === 'hemispatial-neglect' || initialCondition === 'homonymous-hemianopia') {
+      setChoice(initialCondition);
+      setLesionSubtype(initialCondition);
+      setCamera(CONDITIONS[initialCondition].recommendedCamera);
     }
-  };
+  }, [initialCondition]);
 
-  const selectChoice = (next: NeglectChoice) => {
+  const sim = useSimulation(choice, 10);
+  const cond = CONDITIONS[choice];
+  const isLesion = choice !== 'healthy-baseline';
+
+  const handleComparison = (mode: 'normal' | 'lesion') => {
+    const next: NeglectChoice = mode === 'normal' ? 'healthy-baseline' : lesionSubtype;
     setChoice(next);
     setCamera(CONDITIONS[next].recommendedCamera);
   };
+
+  const selectSubtype = (sub: NeglectLesionSubtype) => {
+    setLesionSubtype(sub);
+    setChoice(sub);
+    setCamera(CONDITIONS[sub].recommendedCamera);
+  };
+
+  const handleRegionClick = (rId: RegionId) => {
+    if (rId === 'right-tpj-van' || rId === 'right-dan') {
+      selectSubtype('hemispatial-neglect');
+    } else if (rId === 'primary-visual-v1') {
+      selectSubtype('homonymous-hemianopia');
+    }
+  };
+
+  const markedPct = Math.round(
+    (sim.pose.neglect16.markedCount / sim.pose.neglect16.totalCount) * 100,
+  );
 
   const specimen = (
     <SpecimenCanvas
@@ -52,40 +83,38 @@ export const NeglectView: React.FC<{
           ? 'Right VAN / DAN Lesion'
           : choice === 'homonymous-hemianopia'
             ? 'V1 Lesion (Attention Intact)'
-            : 'Intact Attention Networks'
+            : 'Normal Brain (Intact Attention)'
       }
-      isAffected={choice !== 'healthy-baseline'}
+      isAffected={isLesion}
     />
   );
 
-  const simulation = (
-    <NeglectStage
-      conditionId={choice}
-      progress01={sim.progress01}
-      playing={sim.playing}
-      speed={sim.speed}
-      onAdvanceProgress={sim.scrubTo}
-      onTelemetry={sim.setTelemetry}
-    />
-  );
+  const simulation = <NeglectStage pose={sim.pose} />;
 
   const side = (
     <>
       <Headline
         title="Hemispatial Neglect"
         meta="02 · Spatial Attention"
-        caption="Right parietal lesion impairs left-space attention while primary vision remains intact."
+        caption="Compare intact bilateral search with right-hemisphere spatial neglect and hemianopia."
       />
 
-      <Segmented
-        value={choice}
-        onChange={(v) => selectChoice(v as NeglectChoice)}
-        options={[
-          { id: 'hemispatial-neglect', label: 'Neglect' },
-          { id: 'homonymous-hemianopia', label: 'Hemianopia' },
-          { id: 'healthy-baseline', label: 'Baseline' },
-        ]}
+      <ComparisonToggle
+        mode={isLesion ? 'lesion' : 'normal'}
+        onChange={handleComparison}
+        ariaLabel="Spatial attention condition comparison"
       />
+
+      {isLesion && (
+        <Segmented
+          value={lesionSubtype}
+          onChange={(v) => selectSubtype(v as NeglectLesionSubtype)}
+          options={[
+            { id: 'hemispatial-neglect', label: 'Spatial Neglect' },
+            { id: 'homonymous-hemianopia', label: 'Hemianopia' },
+          ]}
+        />
+      )}
 
       <div
         className="p-3.5 flex flex-col gap-3"
@@ -96,8 +125,8 @@ export const NeglectView: React.FC<{
         }}
       >
         <MetricBar
-          label="Left-Space Detection"
-          valuePct={cond.metrics.leftSpaceDetectionPct}
+          label={`Simulated Targets Marked (${sim.pose.neglect16.markedCount}/${sim.pose.neglect16.totalCount})`}
+          valuePct={markedPct}
           tone={choice === 'hemispatial-neglect' ? 'lesion' : 'neural'}
         />
         <p className="text-sm lg:text-base m-0" style={{ color: 'var(--ink)', lineHeight: 1.45 }}>
@@ -128,6 +157,18 @@ export const NeglectView: React.FC<{
             onClick={() => setCutaway((c) => !c)}
           />
         </div>
+        <div className="font-mono-tech text-xs uppercase" style={{ color: 'var(--ink-muted)' }}>
+          Playback Speed
+        </div>
+        <Segmented
+          value={String(sim.speed)}
+          onChange={(v) => sim.setSpeed(Number(v))}
+          options={[
+            { id: '0.5', label: '0.5×' },
+            { id: '1', label: '1×' },
+            { id: '1.5', label: '1.5×' },
+          ]}
+        />
         <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
           <strong>Fidelity:</strong> {BRAIN_REGIONS['right-tpj-van'].fidelityNote}
         </div>
@@ -148,9 +189,10 @@ export const NeglectView: React.FC<{
           progress01={sim.progress01}
           playing={sim.playing}
           onTogglePlay={sim.togglePlay}
+          onReplay={sim.replay}
           onScrub={sim.scrubTo}
-          readoutLabel="Left-Space Detection"
-          readoutValuePct={sim.telemetry.leftDetection * 100}
+          readoutLabel="Simulated Coverage"
+          readoutValuePct={markedPct}
           conditionId={choice}
           isDivergent={choice === 'hemispatial-neglect'}
         />

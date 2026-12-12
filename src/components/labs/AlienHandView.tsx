@@ -1,45 +1,84 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CONDITIONS } from '../../data/conditions';
 import { APPROVED_REFERENCES } from '../../data/references';
 import { BRAIN_REGIONS } from '../../data/regions';
 import type { CameraPreset, ConditionId, RegionId } from '../../data/types';
 import { AlienHandStage } from '../three/AlienHandStage';
 import { SpecimenCanvas } from '../three/SpecimenCanvas';
-import { Chip, Headline, MetricBar, More, Screen, Segmented, TraceStrip } from '../ui/Screen';
+import {
+  Chip,
+  ComparisonToggle,
+  Headline,
+  MetricBar,
+  More,
+  Screen,
+  Segmented,
+  TraceStrip,
+} from '../ui/Screen';
 import { useSimulation } from '../ui/useSimulation';
 
-type AlienChoice =
+type AlienLesionSubtype =
   | 'alien-hand-callosal'
   | 'alien-hand-frontal'
-  | 'alien-hand-posterior'
-  | 'healthy-baseline';
+  | 'alien-hand-posterior';
+type AlienChoice = 'healthy-baseline' | AlienLesionSubtype;
 
 export const AlienHandView: React.FC<{
   initialCondition?: ConditionId;
 }> = ({ initialCondition }) => {
-  const startChoice: AlienChoice =
+  const initialChoice: AlienChoice =
+    initialCondition === 'alien-hand-callosal' ||
     initialCondition === 'alien-hand-frontal' ||
-    initialCondition === 'alien-hand-posterior' ||
-    initialCondition === 'healthy-baseline'
+    initialCondition === 'alien-hand-posterior'
       ? initialCondition
-      : 'alien-hand-callosal';
+      : 'healthy-baseline';
 
-  const [choice, setChoice] = useState<AlienChoice>(startChoice);
-  const [camera, setCamera] = useState<CameraPreset>(CONDITIONS[startChoice].recommendedCamera);
-  const [cutaway, setCutaway] = useState(true);
+  const [choice, setChoice] = useState<AlienChoice>(initialChoice);
+  const [lesionSubtype, setLesionSubtype] = useState<AlienLesionSubtype>(
+    initialChoice === 'healthy-baseline' ? 'alien-hand-callosal' : initialChoice,
+  );
+  const [camera, setCamera] = useState<CameraPreset>(
+    initialChoice === 'healthy-baseline'
+      ? 'medial-sagittal'
+      : CONDITIONS[initialChoice].recommendedCamera,
+  );
+  const [cutaway, setCutaway] = useState<boolean>(initialChoice !== 'healthy-baseline');
 
-  const sim = useSimulation(choice);
+  useEffect(() => {
+    if (
+      initialCondition === 'alien-hand-callosal' ||
+      initialCondition === 'alien-hand-frontal' ||
+      initialCondition === 'alien-hand-posterior'
+    ) {
+      setChoice(initialCondition);
+      setLesionSubtype(initialCondition);
+      setCamera(CONDITIONS[initialCondition].recommendedCamera);
+      setCutaway(true);
+    }
+  }, [initialCondition]);
+
+  const sim = useSimulation(choice, 8);
   const cond = CONDITIONS[choice];
+  const isLesion = choice !== 'healthy-baseline';
 
-  const selectChoice = (next: AlienChoice) => {
+  const handleComparison = (mode: 'normal' | 'lesion') => {
+    const next: AlienChoice = mode === 'normal' ? 'healthy-baseline' : lesionSubtype;
     setChoice(next);
-    setCamera(CONDITIONS[next].recommendedCamera);
+    setCamera(next === 'healthy-baseline' ? 'medial-sagittal' : CONDITIONS[next].recommendedCamera);
+    setCutaway(mode === 'lesion');
+  };
+
+  const selectSubtype = (sub: AlienLesionSubtype) => {
+    setLesionSubtype(sub);
+    setChoice(sub);
+    setCamera(CONDITIONS[sub].recommendedCamera);
+    setCutaway(true);
   };
 
   const handleRegionClick = (rId: RegionId) => {
-    if (rId === 'corpus-callosum') selectChoice('alien-hand-callosal');
-    else if (rId === 'medial-frontal-sma') selectChoice('alien-hand-frontal');
-    else if (rId === 'posterior-parietal') selectChoice('alien-hand-posterior');
+    if (rId === 'corpus-callosum') selectSubtype('alien-hand-callosal');
+    else if (rId === 'medial-frontal-sma') selectSubtype('alien-hand-frontal');
+    else if (rId === 'posterior-parietal') selectSubtype('alien-hand-posterior');
   };
 
   const specimen = (
@@ -56,41 +95,39 @@ export const AlienHandView: React.FC<{
             ? 'Medial Frontal / SMA Lesion'
             : choice === 'alien-hand-posterior'
               ? 'Posterior Parietal Lesion'
-              : 'Intact Bimanual Control'
+              : 'Normal Brain (Intact Bimanual Control)'
       }
-      isAffected={choice !== 'healthy-baseline'}
+      isAffected={isLesion}
     />
   );
 
-  const simulation = (
-    <AlienHandStage
-      conditionId={choice}
-      progress01={sim.progress01}
-      playing={sim.playing}
-      speed={sim.speed}
-      onAdvanceProgress={sim.scrubTo}
-      onTelemetry={sim.setTelemetry}
-    />
-  );
+  const simulation = <AlienHandStage pose={sim.pose} />;
 
   const side = (
     <>
       <Headline
         title="Alien Hand Syndrome"
         meta="04 · Voluntary Action"
-        caption="Purposeful movement without conscious intention—variants overlap clinically."
+        caption="Compare cooperative bimanual control with purposeful movements opposing conscious intent."
       />
 
-      <Segmented
-        value={choice}
-        onChange={(v) => selectChoice(v as AlienChoice)}
-        options={[
-          { id: 'alien-hand-callosal', label: 'Callosal' },
-          { id: 'alien-hand-frontal', label: 'Frontal' },
-          { id: 'alien-hand-posterior', label: 'Posterior' },
-          { id: 'healthy-baseline', label: 'Baseline' },
-        ]}
+      <ComparisonToggle
+        mode={isLesion ? 'lesion' : 'normal'}
+        onChange={handleComparison}
+        ariaLabel="Voluntary action condition comparison"
       />
+
+      {isLesion && (
+        <Segmented
+          value={lesionSubtype}
+          onChange={(v) => selectSubtype(v as AlienLesionSubtype)}
+          options={[
+            { id: 'alien-hand-callosal', label: 'Callosal' },
+            { id: 'alien-hand-frontal', label: 'Frontal' },
+            { id: 'alien-hand-posterior', label: 'Posterior' },
+          ]}
+        />
+      )}
 
       <div
         className="p-3.5 flex flex-col gap-3"
@@ -103,7 +140,7 @@ export const AlienHandView: React.FC<{
         <MetricBar
           label="Voluntary Motor Agency"
           valuePct={cond.metrics.voluntaryControlPct}
-          tone={choice === 'healthy-baseline' ? 'neural' : 'lesion'}
+          tone={isLesion ? 'lesion' : 'neural'}
         />
         <p className="text-sm lg:text-base m-0" style={{ color: 'var(--ink)', lineHeight: 1.45 }}>
           <strong style={{ color: 'var(--neural)' }}>Finding:</strong> {cond.keyFinding}
@@ -133,6 +170,18 @@ export const AlienHandView: React.FC<{
             onClick={() => setCutaway((c) => !c)}
           />
         </div>
+        <div className="font-mono-tech text-xs uppercase" style={{ color: 'var(--ink-muted)' }}>
+          Playback Speed
+        </div>
+        <Segmented
+          value={String(sim.speed)}
+          onChange={(v) => sim.setSpeed(Number(v))}
+          options={[
+            { id: '0.5', label: '0.5×' },
+            { id: '1', label: '1×' },
+            { id: '1.5', label: '1.5×' },
+          ]}
+        />
         <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
           <strong>Fidelity:</strong> {BRAIN_REGIONS['corpus-callosum'].fidelityNote}
         </div>
@@ -153,11 +202,12 @@ export const AlienHandView: React.FC<{
           progress01={sim.progress01}
           playing={sim.playing}
           onTogglePlay={sim.togglePlay}
+          onReplay={sim.replay}
           onScrub={sim.scrubTo}
           readoutLabel="Voluntary Agency"
           readoutValuePct={cond.metrics.voluntaryControlPct}
           conditionId={choice}
-          isDivergent={choice !== 'healthy-baseline'}
+          isDivergent={isLesion}
         />
       }
     />

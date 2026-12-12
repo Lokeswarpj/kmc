@@ -209,6 +209,7 @@ export const SynthesisView: React.FC<{
           progress01={sim.progress01}
           playing={sim.playing}
           onTogglePlay={sim.togglePlay}
+          onReplay={sim.replay}
           onScrub={sim.scrubTo}
           readoutLabel="Network Alignment"
           readoutValuePct={

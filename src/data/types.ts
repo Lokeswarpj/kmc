@@ -18,6 +18,7 @@ export type RegionId =
 export type ConditionId =
   | 'healthy-baseline'
   | 'inattentional-blindness'
+  | 'parietal-disengagement'
   | 'hemispatial-neglect'
   | 'homonymous-hemianopia'
   | 'blindsight'

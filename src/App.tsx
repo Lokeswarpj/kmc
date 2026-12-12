@@ -57,19 +57,19 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="relative h-full lg:overflow-hidden flex flex-col">
+    <div className="relative min-h-full lg:h-full lg:overflow-hidden flex flex-col min-w-0">
       {/* Slim Symposium Navigation Bar */}
       <header
-        className="shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 px-5 lg:px-7 py-2.5"
+        className="shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-4 px-3 sm:px-5 lg:px-7 py-2.5 min-w-0"
         style={{
           backgroundColor: 'rgba(17, 25, 35, 0.72)',
           backdropFilter: 'blur(12px)',
           borderBottom: '1px solid var(--border)',
         }}
       >
-        <div className="flex flex-col shrink-0">
+        <div className="flex flex-col shrink-0 min-w-0">
           <span
-            className="font-display text-lg lg:text-xl font-semibold tracking-tight leading-tight"
+            className="font-display text-base sm:text-lg lg:text-xl font-semibold tracking-tight leading-tight"
             style={{ color: 'var(--ink)' }}
           >
             The Brain That Lies
@@ -84,7 +84,7 @@ export const App: React.FC = () => {
 
         <nav
           aria-label="Symposium Sections"
-          className="flex items-center gap-0.5 lg:gap-1.5 overflow-x-auto lg:overflow-visible max-w-full"
+          className="order-3 lg:order-2 w-full lg:w-auto flex flex-wrap lg:flex-nowrap items-center gap-0.5 lg:gap-1.5 min-w-0"
         >
           {TABS.map((tab) => {
             const active = screen === tab.id;
@@ -93,7 +93,7 @@ export const App: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => navigate(tab.id)}
-                className="relative px-2.5 py-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors"
+                className="relative px-2 sm:px-2.5 py-1.5 lg:py-2 text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer transition-colors"
                 style={{
                   color: active ? 'var(--ink)' : 'var(--ink-muted)',
                   backgroundColor: 'transparent',

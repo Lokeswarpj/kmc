@@ -9,7 +9,8 @@
     "preview": "vite preview --port 4173",
     "fetch-assets": "node scripts/fetch-assets.mjs",
     "validate:neuro": "node scripts/validate-neuro.mjs",
-    "check:meshes": "node scripts/check-meshes.mjs"
+    "check:meshes": "node scripts/check-meshes.mjs",
+    "test": "node scripts/test-simulations.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",
