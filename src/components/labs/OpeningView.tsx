@@ -66,7 +66,7 @@ export const OpeningView: React.FC<{
       />
 
       <div
-        className="p-3.5 flex flex-col gap-3"
+        className="p-3 flex flex-col gap-2"
         style={{
           backgroundColor: 'var(--surface)',
           border: '1px solid var(--border)',
@@ -74,14 +74,18 @@ export const OpeningView: React.FC<{
         }}
       >
         <MetricBar
-          label="Attentional Reorienting Efficiency"
-          valuePct={sim.telemetry.routing * 100}
+          label="Left-Cue Reorienting"
+          valuePct={
+            isLesion
+              ? Math.round(18 + sim.telemetry.routing * 14)
+              : Math.round(88 + sim.telemetry.routing * 10)
+          }
           tone={isLesion ? 'lesion' : 'neural'}
         />
-        <p className="text-sm lg:text-base m-0" style={{ color: 'var(--ink)', lineHeight: 1.45 }}>
+        <p className="text-xs lg:text-sm m-0" style={{ color: 'var(--ink)', lineHeight: 1.45 }}>
           {cond.mechanism}
         </p>
-        <p className="text-xs m-0" style={{ color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+        <p className="text-xs m-0" style={{ color: 'var(--ink-muted)', lineHeight: 1.38 }}>
           {cond.clinicalNote}
         </p>
       </div>

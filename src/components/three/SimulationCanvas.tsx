@@ -75,6 +75,35 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
     floorPlane.receiveShadow = true;
     scene.add(floorPlane);
 
+    // Left-hemifield impairment tint & midline barrier (visible only in Brain Lesion)
+    const impairGeo = new THREE.PlaneGeometry(2.6, 4.4);
+    const impairMat = new THREE.MeshBasicMaterial({
+      color: 0xe45d5d,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const impairZone = new THREE.Mesh(impairGeo, impairMat);
+    impairZone.rotation.x = -Math.PI / 2;
+    impairZone.position.set(-1.3, -0.018, 0);
+    impairZone.visible = false;
+    scene.add(impairZone);
+
+    const dividerGeo = new THREE.PlaneGeometry(0.03, 4.4);
+    const dividerMat = new THREE.MeshBasicMaterial({
+      color: 0xf47b83,
+      transparent: true,
+      opacity: 0.4,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const midlineDivider = new THREE.Mesh(dividerGeo, dividerMat);
+    midlineDivider.rotation.x = -Math.PI / 2;
+    midlineDivider.position.set(0, -0.016, 0);
+    midlineDivider.visible = false;
+    scene.add(midlineDivider);
+
     // 6 softly shaded 3D spheres + contact shadows
     const spherePalette = [0xa6c8cc, 0x647d93, 0xd76564];
     const sphereGeo = new THREE.SphereGeometry(0.145, 28, 24);
@@ -194,13 +223,21 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
         const [cx, cz] = map2DTo3D(cued.x, cued.y);
         cueRing.position.set(cx, 0.002, cz);
       }
+      const cueScale = attention.isWaiting
+        ? 1 + 0.16 * Math.sin(performance.now() * 0.008)
+        : 1;
+      cueRing.scale.set(cueScale, cueScale, 1);
 
       const [fx, fz] = map2DTo3D(attention.focusX, attention.focusY - 16);
       spotRing.position.set(fx, -0.004, fz);
       focusRing.position.set(fx, 0.145, fz);
 
-      const accentHex = attention.isWaiting ? 0xf47b83 : 0x65e1d3;
+      impairZone.visible = attention.isLesion;
+      midlineDivider.visible = attention.isLesion;
+
+      const accentHex = attention.isLesion ? 0xf47b83 : 0x45d6c1;
       coneMat.color.setHex(accentHex);
+      coneMat.opacity = attention.isWaiting ? 0.28 : 0.2;
       spotRingMat.color.setHex(accentHex);
       focusRingMat.color.setHex(accentHex);
 
@@ -235,6 +272,10 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
       cueRingMat.dispose();
       focusRingGeo.dispose();
       focusRingMat.dispose();
+      impairGeo.dispose();
+      impairMat.dispose();
+      dividerGeo.dispose();
+      dividerMat.dispose();
       grid.dispose();
       floorPlane.geometry.dispose();
       (floorPlane.material as THREE.Material).dispose();
@@ -246,8 +287,8 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
   }, []);
 
   const { attention } = pose;
-  const accentColor = attention.isWaiting ? '#f47b83' : '#65e1d3';
-  const reportDim = attention.isWaiting || attention.isShifting ? 0.25 : 1;
+  const accentColor = attention.isLesion ? '#f47b83' : '#45d6c1';
+  const reportDim = attention.isWaiting || attention.isShifting ? 0.28 : 1;
 
   return (
     <div
@@ -263,22 +304,22 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
           Behavioral Simulation // Selective Attention
         </span>
         <span
-          className="font-mono-tech px-2 py-0.5 text-[10px] uppercase tracking-wider shrink-0"
+          className="font-mono-tech px-2.5 py-0.5 text-[10px] uppercase tracking-wider shrink-0 font-semibold"
           style={{
-            backgroundColor: 'var(--surface)',
-            color: 'var(--ink-muted)',
-            border: '1px solid var(--border)',
+            backgroundColor: attention.isLesion ? 'rgba(228, 93, 93, 0.14)' : 'rgba(69, 214, 193, 0.14)',
+            color: accentColor,
+            border: `1px solid ${attention.isLesion ? 'rgba(228, 93, 93, 0.45)' : 'rgba(69, 214, 193, 0.45)'}`,
             borderRadius: '4px',
           }}
         >
-          Simulated
+          {attention.isLesion ? 'Lesion · Rightward Lock' : 'Normal · Flexible Shift'}
         </span>
       </div>
 
       {/* Three.js 3D Stage */}
       <div
         ref={containerRef}
-        className="relative w-full min-h-[210px] flex-1 overflow-hidden"
+        className="relative w-full min-h-[240px] flex-1 overflow-hidden"
         style={{
           borderRadius: '8px',
           border: '1px solid var(--border)',
@@ -290,44 +331,58 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
 
       {/* Dedicated Non-Overlapping Status & 3-Stage Pipeline */}
       <div className="shrink-0 flex flex-col gap-2">
-        <div
-          className="text-center font-mono-tech text-[11px] tracking-[0.08em] font-semibold"
-          style={{ color: accentColor }}
-        >
-          {attention.focusText}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span
+            className="font-mono-tech text-[11px] tracking-[0.08em] font-semibold"
+            style={{ color: accentColor }}
+          >
+            {attention.focusText}
+          </span>
+          <span
+            className="font-mono-tech text-[11px]"
+            style={{ color: 'var(--ink-muted)' }}
+          >
+            {attention.priorityText}
+          </span>
         </div>
 
         {/* 3-stage pipeline: SENSORY INPUT -> SELECTION -> REPORT */}
         <svg
-          viewBox="0 0 520 66"
+          viewBox="0 0 520 62"
           className="w-full h-auto block"
           aria-labelledby={`pipe-${uid}`}
         >
           <title id={`pipe-${uid}`}>Three-stage attentional processing pipeline</title>
           <g fill="#121e2b" stroke="#364c5c">
-            <rect x="2" y="4" width="144" height="58" rx="6" />
-            <rect x="188" y="4" width="144" height="58" rx="6" />
-            <rect x="374" y="4" width="144" height="58" rx="6" />
+            <rect x="2" y="3" width="144" height="56" rx="6" />
+            <rect x="188" y="3" width="144" height="56" rx="6" />
+            <rect x="374" y="3" width="144" height="56" rx="6" />
           </g>
           <g textAnchor="middle" fill="#c2d1d8" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
-            <text x="74" y="21">SENSORY INPUT</text>
-            <text x="260" y="21">SELECTION</text>
-            <text x="446" y="21">REPORT</text>
+            <text x="74" y="19">SENSORY INPUT (6)</text>
+            <text x="260" y="19">SELECTION</text>
+            <text x="446" y="19">REPORT</text>
           </g>
           {[32, 49, 66, 83, 100, 117].map((cx) => (
-            <circle key={cx} cx={cx} cy="40" r="4.5" fill="#7c9aa9" />
+            <circle key={cx} cx={cx} cy="38" r="4.5" fill="#7c9aa9" />
           ))}
           <path
-            d="M148 33H186M334 33H372"
-            stroke="#65e1d3"
+            d="M148 31H186"
+            stroke="#45d6c1"
             strokeWidth="1.8"
             strokeDasharray="4 4"
           />
-          <circle cx="260" cy="40" r="7.5" fill={accentColor} />
-          <circle cx="446" cy="36" r="7.5" fill={accentColor} opacity={reportDim} />
+          <path
+            d="M334 31H372"
+            stroke={attention.isLesion ? '#f47b83' : '#45d6c1'}
+            strokeWidth="1.8"
+            strokeDasharray="4 4"
+          />
+          <circle cx="260" cy="38" r="7.5" fill={accentColor} />
+          <circle cx="446" cy="34" r="7.5" fill={accentColor} opacity={reportDim} />
           <text
             x="446"
-            y="55"
+            y="53"
             textAnchor="middle"
             fill={accentColor}
             fontSize="8.5"
@@ -336,39 +391,6 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ pose }) => {
             {attention.outputLabel}
           </text>
         </svg>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div
-            className="px-3 py-2 min-w-0"
-            style={{
-              backgroundColor: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '6px',
-            }}
-          >
-            <div className="font-mono-tech text-[10px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-              Sensory Input
-            </div>
-            <div className="text-sm font-medium mt-0.5" style={{ color: 'var(--neural)' }}>
-              6 objects present
-            </div>
-          </div>
-          <div
-            className="px-3 py-2 min-w-0"
-            style={{
-              backgroundColor: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '6px',
-            }}
-          >
-            <div className="font-mono-tech text-[10px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-              Attentional Priority
-            </div>
-            <div className="text-sm font-medium mt-0.5" style={{ color: accentColor }}>
-              {attention.priorityText}
-            </div>
-          </div>
-        </div>
 
         <p className="m-0 text-xs sm:text-sm" style={{ color: 'var(--ink-muted)', lineHeight: 1.4 }}>
           {attention.noteText}

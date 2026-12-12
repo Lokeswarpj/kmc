@@ -67,7 +67,7 @@ export const App: React.FC = () => {
           borderBottom: '1px solid var(--border)',
         }}
       >
-        <div className="flex flex-col shrink-0 min-w-0">
+        <div className="order-1 flex flex-col shrink-0 min-w-0">
           <span
             className="font-display text-base sm:text-lg lg:text-xl font-semibold tracking-tight leading-tight"
             style={{ color: 'var(--ink)' }}
@@ -117,7 +117,7 @@ export const App: React.FC = () => {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="order-2 lg:order-3 flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSourcesOpen(true)}

@@ -13,6 +13,7 @@ export interface TelemetryFrame {
 }
 
 export interface AttentionPose {
+  isLesion: boolean;
   spheres: { x: number; y: number; tone: 0 | 1 | 2 }[];
   cueIdx: number;
   focusX: number;
@@ -182,47 +183,79 @@ function buildAttentionPose(conditionId: ConditionId, t01: number): AttentionPos
       tone: (i % 3) as 0 | 1 | 2,
     });
   }
-  const left = s >= 2 && s < 6;
+
+  let left: boolean;
+  let waiting: boolean;
+  let f: number;
+
+  if (lesion) {
+    left = s >= 1.6 && s < 6.6;
+    waiting = left && s < 5.0;
+    if (s < 5.0) {
+      f = 0;
+    } else if (s < 6.6) {
+      // Sluggish partial disengagement toward midline only — fails to capture left target
+      f = smoothstep((s - 5.0) / 1.4) * 0.42;
+    } else {
+      // Snaps back rightward
+      f = 0.42 * (1 - smoothstep((s - 6.6) / 0.55));
+    }
+  } else {
+    left = s >= 2 && s < 6;
+    waiting = left && s < 2.25;
+    if (s < 2) {
+      f = 0;
+    } else if (s < 6) {
+      f = smoothstep((s - 2.25) / 0.55);
+    } else {
+      f = 1 - smoothstep((s - 6) / 0.55);
+    }
+  }
+
   const idx = left ? 1 : 4;
-  const delay = lesion ? 2.4 : 0.25;
-  const waiting = left && s < 2 + delay;
-  const from = left ? 4 : 1;
-  const f = s < 2 ? 1 : smoothstep((s - (left ? 2 + delay : 6)) / 0.65);
-  const a = spheres[from];
-  const b = spheres[idx];
-  const focusX = a.x + (b.x - a.x) * f;
-  const focusY = a.y + (b.y - a.y) * f + 16;
-  const isShifting = !waiting && f < 1;
+  const rightAnchor = spheres[4];
+  const leftTarget = spheres[1];
+  const focusX = mix(rightAnchor.x, leftTarget.x, f);
+  const focusY = mix(rightAnchor.y, leftTarget.y, f) + 16;
+  const isShifting = lesion ? left && !waiting : !waiting && f > 0.02 && f < 0.98;
 
-  const focusText = waiting
-    ? 'ATTENTION REMAINS ON RIGHT'
-    : isShifting
-      ? 'SHIFTING ATTENTION'
+  const focusText = lesion
+    ? waiting
+      ? 'STUCK ON RIGHT · LEFT CUE IGNORED'
       : left
-        ? 'LEFT TARGET PRIORITIZED'
-        : 'RIGHT TARGET PRIORITIZED';
+        ? 'SLUGGISH PARTIAL DRIFT (FAILS TO CAPTURE LEFT)'
+        : 'ANCHORED TO RIGHT HEMIFIELD'
+    : waiting
+      ? 'CUED LEFT · DISENGAGING RIGHT'
+      : isShifting
+        ? 'SHIFTING ATTENTION'
+        : left
+          ? 'LEFT TARGET PRIORITIZED'
+          : 'RIGHT TARGET PRIORITIZED';
 
-  const outputLabel: 'SELECTED' | 'SHIFTING' | 'DELAYED' = waiting
-    ? 'DELAYED'
-    : isShifting
-      ? 'SHIFTING'
-      : 'SELECTED';
+  const outputLabel: 'SELECTED' | 'SHIFTING' | 'DELAYED' =
+    lesion && left ? (waiting ? 'DELAYED' : 'SHIFTING') : isShifting || waiting ? 'SHIFTING' : 'SELECTED';
 
-  const priorityText = waiting
-    ? 'Delayed leftward shift'
-    : isShifting
-      ? 'Reorienting'
+  const priorityText = lesion
+    ? waiting
+      ? 'Locked rightward'
+      : left
+        ? 'Partial midline drift'
+        : 'Right hemifield bias'
+    : isShifting || waiting
+      ? 'Reorienting cleanly'
       : left
         ? 'Left target selected'
         : 'Right target selected';
 
-  const noteText = waiting
-    ? 'The left target is cued (white ring), but attention remains engaged on the right.'
-    : lesion
-      ? 'Illustrative right parietal lesion: disengagement toward the left may be delayed.'
-      : 'Normal selective attention: the spotlight shifts to the cued target. The bottleneck still exists.';
+  const noteText = lesion
+    ? waiting
+      ? 'Left target is cued (pulsing white ring), yet right-parietal damage traps attention on the right.'
+      : 'Sluggish disengagement stalls near midline without capturing the left target.'
+    : 'Normal selective attention: the spotlight shifts briskly to whichever side is cued.';
 
   return {
+    isLesion: lesion,
     spheres,
     cueIdx: idx,
     focusX,
