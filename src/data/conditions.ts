@@ -8,7 +8,7 @@ export const CONDITIONS: Record<ConditionId, ConditionDef> = {
     category: 'baseline',
     isDisease: false,
     affectedRegions: [],
-    sparedRegions: ['right-tpj-van', 'primary-visual-v1', 'lgn-thalamus', 'corpus-callosum'],
+    sparedRegions: ['right-tpj-van', 'primary-visual-v1', 'lgn-thalamus'],
     recommendedCamera: 'lateral-right',
     definingDissociation: 'Attention, conscious vision, and voluntary motor agency operate in alignment.',
     impairedFunction: 'None (baseline)',
@@ -163,7 +163,7 @@ export const CONDITIONS: Record<ConditionId, ConditionDef> = {
     category: 'action',
     isDisease: true,
     affectedRegions: ['corpus-callosum'],
-    sparedRegions: ['posterior-parietal'],
+    sparedRegions: ['medial-frontal-sma', 'posterior-parietal', 'lgn-thalamus'],
     recommendedCamera: 'medial-sagittal',
     definingDissociation:
       'One hand executes purposeful, opposing actions (undoing buttons fastened by the other) against conscious intention.',
@@ -189,7 +189,7 @@ export const CONDITIONS: Record<ConditionId, ConditionDef> = {
     category: 'action',
     isDisease: true,
     affectedRegions: ['medial-frontal-sma'],
-    sparedRegions: ['posterior-parietal'],
+    sparedRegions: ['posterior-parietal', 'corpus-callosum'],
     recommendedCamera: 'medial-sagittal',
     definingDissociation:
       'Dominant or contralesional hand involuntarily grasps and manipulates objects without voluntary intent.',
@@ -215,7 +215,7 @@ export const CONDITIONS: Record<ConditionId, ConditionDef> = {
     category: 'action',
     isDisease: true,
     affectedRegions: ['posterior-parietal'],
-    sparedRegions: ['corpus-callosum'],
+    sparedRegions: ['medial-frontal-sma', 'corpus-callosum'],
     recommendedCamera: 'lateral-left',
     definingDissociation:
       'Involuntary limb levitation and altered sense of limb ownership despite intact primary motor output.',

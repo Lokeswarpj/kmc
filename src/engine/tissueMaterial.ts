@@ -1,6 +1,28 @@
 import * as THREE from 'three';
+import type { RegionId } from '../data/types';
 
 export type HighlightRole = 'normal' | 'affected' | 'spared' | 'dimmed';
+export type SparedToneKey = 'teal' | 'amber' | 'indigo';
+
+export const SPARED_TONES: Record<
+  SparedToneKey,
+  { hex: string; color: number; emissive: number }
+> = {
+  teal: { hex: '#45D6C1', color: 0x45d6c1, emissive: 0x0f766e },
+  amber: { hex: '#E6B45C', color: 0xe6b45c, emissive: 0x805412 },
+  indigo: { hex: '#8A9CE0', color: 0x8a9ce0, emissive: 0x3b4885 },
+};
+
+export const REGION_SPARED_TONE: Record<RegionId, SparedToneKey> = {
+  'posterior-parietal': 'teal',
+  'extrastriate-hmt': 'teal',
+  'right-tpj-van': 'teal',
+  'medial-frontal-sma': 'amber',
+  'primary-visual-v1': 'amber',
+  'right-dan': 'amber',
+  'lgn-thalamus': 'indigo',
+  'corpus-callosum': 'indigo',
+};
 
 const CATEGORY_COLORS: Record<string, number> = {
   cortex: 0xd9b4a6,
@@ -47,12 +69,13 @@ export function createAffectedMaterial(): THREE.MeshPhysicalMaterial {
   });
 }
 
-export function createSparedMaterial(): THREE.MeshPhysicalMaterial {
+export function createSparedMaterial(tone: SparedToneKey = 'teal'): THREE.MeshPhysicalMaterial {
+  const palette = SPARED_TONES[tone];
   return new THREE.MeshPhysicalMaterial({
-    color: 0x45d6c1,
-    emissive: 0x0f766e,
-    emissiveIntensity: 0.42,
-    roughness: 0.36,
+    color: palette.color,
+    emissive: palette.emissive,
+    emissiveIntensity: 0.4,
+    roughness: 0.38,
     metalness: 0.04,
     clearcoat: 0.25,
     sheen: 0.25,

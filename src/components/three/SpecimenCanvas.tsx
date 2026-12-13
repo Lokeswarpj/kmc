@@ -10,10 +10,13 @@ import {
   type BrainManifest,
 } from '../../engine/assetLoader';
 import {
+  REGION_SPARED_TONE,
+  SPARED_TONES,
   createAffectedMaterial,
   createDimmedMaterial,
   createSparedMaterial,
   createTissueMaterial,
+  type SparedToneKey,
 } from '../../engine/tissueMaterial';
 
 export interface SpecimenCanvasProps {
@@ -31,6 +34,7 @@ interface LabelProjection {
   id: RegionId;
   label: string;
   role: 'affected' | 'spared';
+  color: string;
   x: number;
   y: number;
   visible: boolean;
@@ -141,7 +145,11 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
 
     // Materials & mesh lookup
     const affectedMat = createAffectedMaterial();
-    const sparedMat = createSparedMaterial();
+    const sparedMats: Record<SparedToneKey, THREE.MeshPhysicalMaterial> = {
+      teal: createSparedMaterial('teal'),
+      amber: createSparedMaterial('amber'),
+      indigo: createSparedMaterial('indigo'),
+    };
     const baseMaterials = new Map<THREE.Mesh, THREE.Material>();
     const dimmedMaterials = new Map<THREE.Mesh, THREE.Material>();
     const meshToMeta = new Map<THREE.Mesh, { name: string; category: string; side: string }>();
@@ -175,9 +183,12 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
       for (const rId of aff) {
         BRAIN_REGIONS[rId]?.meshNames.forEach((n) => affectedMeshNames.add(n));
       }
-      const sparedMeshNames = new Set<string>();
+      const sparedMeshToMat = new Map<string, THREE.MeshPhysicalMaterial>();
       for (const rId of spa) {
-        BRAIN_REGIONS[rId]?.meshNames.forEach((n) => sparedMeshNames.add(n));
+        const toneMat = sparedMats[REGION_SPARED_TONE[rId] ?? 'teal'];
+        BRAIN_REGIONS[rId]?.meshNames.forEach((n) => {
+          if (!sparedMeshToMat.has(n)) sparedMeshToMat.set(n, toneMat);
+        });
       }
 
       const hasDeep =
@@ -199,9 +210,9 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
           mesh.visible = true;
           mesh.material = affectedMat;
           mesh.renderOrder = 20;
-        } else if (sparedMeshNames.has(meta.name)) {
+        } else if (sparedMeshToMat.has(meta.name)) {
           mesh.visible = true;
-          mesh.material = sparedMat;
+          mesh.material = sparedMeshToMat.get(meta.name)!;
           mesh.renderOrder = 15;
         } else if (hasDeep && meta.category === 'cortex') {
           // Cutaway: hide right hemisphere cortex on medial/deep view, dim left
@@ -294,6 +305,10 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
           id: rId,
           label: def.shortLabel,
           role,
+          color:
+            role === 'affected'
+              ? '#E45D5D'
+              : SPARED_TONES[REGION_SPARED_TONE[rId] ?? 'teal'].hex,
           x: Math.max(48, Math.min(w - 48, px)),
           y: Math.max(48, Math.min(h - 48, py)),
           visible: true,
@@ -424,7 +439,10 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
       const sigChanged = applyHighlights();
       const pulse = 0.42 + 0.16 * Math.sin(performance.now() * 0.0025);
       affectedMat.emissiveIntensity = pulse;
-      sparedMat.emissiveIntensity = 0.36 + 0.12 * Math.cos(performance.now() * 0.002);
+      const sparedPulse = 0.36 + 0.12 * Math.cos(performance.now() * 0.002);
+      sparedMats.teal.emissiveIntensity = sparedPulse;
+      sparedMats.amber.emissiveIntensity = sparedPulse;
+      sparedMats.indigo.emissiveIntensity = sparedPulse;
       if (pathwayPulse && pathwayCurve) {
         const u = (performance.now() * 0.00045) % 1;
         pathwayPulse.position.copy(pathwayCurve.getPoint(u));
@@ -447,7 +465,9 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
       renderer.domElement.removeEventListener('click', onClick);
       controls.dispose();
       affectedMat.dispose();
-      sparedMat.dispose();
+      sparedMats.teal.dispose();
+      sparedMats.amber.dispose();
+      sparedMats.indigo.dispose();
       baseMaterials.forEach((m) => m.dispose());
       dimmedMaterials.forEach((m) => m.dispose());
       bgIco.dispose();
@@ -468,55 +488,59 @@ export const SpecimenCanvas: React.FC<SpecimenCanvasProps> = ({
       }}
     >
       {/* Scientific connector lines + minimal annotations (no heavy boxes) */}
-      {ready && labels.length > 0 && (
-        <svg className="pointer-events-none absolute inset-0 w-full h-full z-10">
-          {labels.slice(0, 3).map((lbl, idx) => {
-            const tx = lbl.x;
-            const ty = lbl.y;
-            const lx = idx % 2 === 0 ? 92 : 310;
-            const ly = 72 + Math.floor(idx / 2) * 56;
-            const stroke = lbl.role === 'affected' ? '#E45D5D' : '#45D6C1';
-            return (
-              <g key={`line-${lbl.role}-${lbl.id}`}>
-                <line
-                  x1={tx}
-                  y1={ty}
-                  x2={lx}
-                  y2={ly}
-                  stroke={stroke}
-                  strokeWidth="1.1"
-                  strokeOpacity="0.85"
-                />
-                <circle cx={tx} cy={ty} r="3.2" fill={stroke} />
-              </g>
-            );
-          })}
-        </svg>
-      )}
-      {ready &&
-        labels.slice(0, 3).map((lbl, idx) => {
-          const lx = idx % 2 === 0 ? 92 : 310;
-          const ly = 72 + Math.floor(idx / 2) * 56;
-          return (
-            <div
-              key={`${lbl.role}-${lbl.id}`}
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full pb-1 whitespace-nowrap text-center"
-              style={{ left: `${lx}px`, top: `${ly}px` }}
-            >
-              <div className="text-xs font-medium" style={{ color: 'var(--ink)' }}>
-                {lbl.label}
-              </div>
-              <div
-                className="font-mono-tech text-[10px] uppercase tracking-wider"
-                style={{
-                  color: lbl.role === 'affected' ? 'var(--lesion)' : 'var(--neural)',
-                }}
-              >
-                {lbl.role === 'affected' ? 'Lesion site' : 'Spared activity'}
-              </div>
-            </div>
-          );
-        })}
+      {ready && labels.length > 0 && (() => {
+        const w = containerRef.current?.clientWidth ?? 420;
+        const visibleLabels = labels.slice(0, 4);
+        const anchorPos = (idx: number): [number, number] => [
+          idx % 2 === 0 ? Math.max(88, w * 0.22) : Math.min(w - 88, w * 0.78),
+          86 + Math.floor(idx / 2) * 52,
+        ];
+        return (
+          <>
+            <svg className="pointer-events-none absolute inset-0 w-full h-full z-10">
+              {visibleLabels.map((lbl, idx) => {
+                const tx = lbl.x;
+                const ty = lbl.y;
+                const [lx, ly] = anchorPos(idx);
+                return (
+                  <g key={`line-${lbl.role}-${lbl.id}`}>
+                    <line
+                      x1={tx}
+                      y1={ty}
+                      x2={lx}
+                      y2={ly}
+                      stroke={lbl.color}
+                      strokeWidth="1.15"
+                      strokeOpacity="0.88"
+                    />
+                    <circle cx={tx} cy={ty} r="3.2" fill={lbl.color} />
+                  </g>
+                );
+              })}
+            </svg>
+            {visibleLabels.map((lbl, idx) => {
+              const [lx, ly] = anchorPos(idx);
+              return (
+                <div
+                  key={`${lbl.role}-${lbl.id}`}
+                  className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full pb-1 whitespace-nowrap text-center"
+                  style={{ left: `${lx}px`, top: `${ly}px` }}
+                >
+                  <div className="text-xs font-medium" style={{ color: 'var(--ink)' }}>
+                    {lbl.label}
+                  </div>
+                  <div
+                    className="font-mono-tech text-[10px] uppercase tracking-wider"
+                    style={{ color: lbl.color }}
+                  >
+                    {lbl.role === 'affected' ? 'Lesion site' : 'Spared activity'}
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        );
+      })()}
 
       {/* Scientific viewport header top-left */}
       {ready && (
